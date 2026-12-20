@@ -1,0 +1,89 @@
+// Map view: MapLibre GL with OpenFreeMap vector tiles (clean, Apple Maps-like),
+// falling back to CARTO Voyager raster tiles if the vector style can't load.
+import { CATS } from './quests.js';
+
+const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const RASTER_STYLE = {
+  version: 8,
+  sources: {
+    carto: {
+      type: 'raster',
+      tiles: ['a', 'b', 'c', 'd'].map((s) => `https://${s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png`),
+      tileSize: 256,
+      attribution: '© OpenStreetMap contributors © CARTO',
+    },
+  },
+  layers: [{ id: 'carto', type: 'raster', source: 'carto' }],
+};
+
+let map = null;
+let meMarker = null;
+let questMarkers = new Map();
+let following = true;
+let onMapTap = null;
+
+export function initMap(container, center, { onTap } = {}) {
+  onMapTap = onTap;
+  map = new maplibregl.Map({
+    container,
+    style: VECTOR_STYLE,
+    center: [center.lng, center.lat],
+    zoom: 15.5,
+    pitch: 35,
+    attributionControl: { compact: true },
+    dragRotate: true,
+  });
+  let fellBack = false;
+  map.on('error', (e) => {
+    // If the vector style itself fails (offline / blocked), switch to raster once.
+    if (!fellBack && !map.isStyleLoaded() && String(e?.error?.message || '').match(/style|fetch|Failed/i)) {
+      fellBack = true;
+      map.setStyle(RASTER_STYLE);
+    }
+  });
+  map.on('dragstart', () => { following = false; });
+  map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
+
+  const el = document.createElement('div');
+  el.className = 'me-dot';
+  meMarker = new maplibregl.Marker({ element: el }).setLngLat([center.lng, center.lat]).addTo(map);
+  return map;
+}
+
+export function setMe(pos) {
+  if (!map || !pos) return;
+  meMarker.setLngLat([pos.lng, pos.lat]);
+  if (following) map.easeTo({ center: [pos.lng, pos.lat], duration: 600 });
+}
+
+export function recenter(pos) {
+  following = true;
+  if (map && pos) map.flyTo({ center: [pos.lng, pos.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: 35, duration: 800 });
+}
+
+export function flyTo(p) {
+  following = false;
+  if (map) map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 });
+}
+
+export function setQuests(quests, completed, onSelect) {
+  if (!map) return;
+  const keep = new Set();
+  for (const q of quests) {
+    if (q.lat == null) continue;
+    keep.add(q.id);
+    const done = !!completed[q.id];
+    let m = questMarkers.get(q.id);
+    if (!m) {
+      const el = document.createElement('div');
+      el.innerHTML = `<div class="pin pin-${q.cat}${q.tier === 'weekly' ? ' weekly' : ''}"><span>${q.tier === 'weekly' ? '⭐' : CATS[q.cat]?.icon || '📍'}</span></div>`;
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect(q); });
+      m = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([q.lng, q.lat]).addTo(map);
+      questMarkers.set(q.id, m);
+    }
+    m.getElement().firstElementChild.classList.toggle('done', done);
+  }
+  for (const [id, m] of questMarkers) if (!keep.has(id)) { m.remove(); questMarkers.delete(id); }
+}
+
+export function resize() { if (map) map.resize(); }
