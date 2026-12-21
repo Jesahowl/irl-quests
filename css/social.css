@@ -1,6 +1,7 @@
 /* Playing with others. Loaded only when the social screens are on. */
 .social { background: var(--bg); z-index: 1; }
 #screen-me .social { padding-top: calc(var(--safe-top) + 16px); }
+.sample-note { margin: 0 0 8px; padding: 7px 12px; border-radius: 12px; background: #fff0c2; color: #6b4700; font-size: 14px; line-height: 18px; font-weight: 600; text-align: center; }
 .social .screen-head h1 { flex: 1; min-width: 0; }
 .social .screen-head .round-btn { margin-right: 2px; }
 .social h2 { margin: 0; }
