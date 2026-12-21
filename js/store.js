@@ -17,6 +17,7 @@ export function defaultState() {
     activeDays: [], // 'YYYY-MM-DD' with at least one completion
     anchors: {}, // 'day:YYYY-MM-DD' / 'week:YYYY-Www' -> { lat, lng, quests: [...] }
     luckyCharm: 0, // pending rarity boosts
+    duel: { team: null, day: '', prizes: 0, played: 0, wins: 0 }, // team: card ids, or null for your strongest
     lastPos: null,
     settings: { simulate: false },
   };
