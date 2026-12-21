@@ -1,6 +1,18 @@
 // Map view: MapLibre GL with OpenFreeMap vector tiles (clean, Apple Maps-like),
 // falling back to CARTO Voyager raster tiles if the vector style can't load.
-import { CATS } from './quests.js';
+
+// 3D stickers, one per quest type. icons/pins has the map versions, whose artwork touches the
+// ground at y = 67 of 72; icons/stickers has the same art without a tip, for pop-ups.
+const STICKERS = {
+  explore: 'Explore', nature: 'Nature', local: 'Local', mystery: 'Mystery', deed: 'Good deed', weekly: 'Weekly',
+  beach: 'Beach', playground: 'Playground', skate: 'Skate park', museum: 'Museum', food: 'Food', cinema: 'Cinema',
+  arcade: 'Arcade', bowling: 'Bowling', sport: 'Sport', dogs: 'Dog park', zoo: 'Zoo', bookbox: 'Street library',
+  art: 'Art', history: 'History', view: 'View', library: 'Library',
+};
+// A quest can name its sticker in q.pin; otherwise its category decides.
+const stickerName = (q) => (q.tier === 'weekly' ? 'weekly' : [q.pin, q.cat].find((n) => Object.hasOwn(STICKERS, n)) || 'explore');
+const pinSrc = (name) => `./icons/pins/${name}.svg`;
+export const stickerSrc = (q) => `./icons/stickers/${stickerName(q)}.svg`;
 
 const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const RASTER_STYLE = {
@@ -103,13 +115,17 @@ export function setQuests(quests, completed, onSelect) {
     const done = !!completed[q.id];
     let m = questMarkers.get(q.id);
     if (!m) {
+      const type = stickerName(q);
       const el = document.createElement('div');
-      el.innerHTML = `<div class="pin pin-${q.cat}${q.tier === 'weekly' ? ' weekly' : ''}"><span>${q.tier === 'weekly' ? '⭐' : CATS[q.cat]?.icon || '📍'}</span></div>`;
+      el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${STICKERS[type]} quest" draggable="false">`;
       el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect(q); });
-      m = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([q.lng, q.lat]).addTo(map);
+      m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([q.lng, q.lat]).addTo(map);
       questMarkers.set(q.id, m);
     }
-    m.getElement().firstElementChild.classList.toggle('done', done);
+    const img = m.getElement().firstElementChild;
+    const src = pinSrc(done ? 'done' : stickerName(q));
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.classList.toggle('done', done);
   }
   for (const [id, m] of questMarkers) if (!keep.has(id)) { m.remove(); questMarkers.delete(id); }
 }
