@@ -1,6 +1,6 @@
 import { loadState, saveState, resetState, putPhoto, getPhotoURL } from './store.js';
 import { $, $$, esc, haversine, fmtDist, dayKey, relTime, uid, timeLeftToday, timeLeftWeek } from './util.js';
-import { CATS, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest } from './quests.js';
+import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
@@ -49,6 +49,8 @@ function addFeed(icon, text, extra = {}) {
 }
 
 function catIcon(cat) { return CATS[cat]?.icon || '📍'; }
+// Icon for a quest or card: its place type's icon, else its category's.
+function qIcon(x) { return x.tier === 'weekly' ? '⭐' : x.icon || catIcon(x.cat); }
 function catColor(cat) { return CATS[cat]?.color || '#888'; }
 
 // =============== XP & progress ===============
@@ -230,7 +232,7 @@ function inRange(q, p = pos) {
 function questMetaTags(q) {
   const d = distanceTo(q);
   const done = state.completed[q.id];
-  const tags = [`<span class="tag xp">+${questXP(state, q)} XP</span>`, `<span class="tag">${catIcon(q.cat)} ${CATS[q.cat]?.label || ''}</span>`];
+  const tags = [`<span class="tag xp">+${questXP(state, q)} XP</span>`, `<span class="tag">${q.icon || catIcon(q.cat)} ${CATS[q.cat]?.label || ''}</span>`];
   if (q.tier === 'weekly') tags.push(`<span class="tag">⭐ Weekly · ${timeLeftWeek()} left</span>`);
   else if (q.tier === 'daily') tags.push(`<span class="tag">⏱ ${timeLeftToday()} left</span>`);
   if (d != null && !done) tags.push(`<span class="tag ${inRange(q) ? 'dist-ok' : 'dist-far'}">${inRange(q) ? 'You’re here' : fmtDist(d) + ' away'}</span>`);
@@ -247,7 +249,7 @@ function renderSheet() {
   sheet.classList.remove('hidden');
   sheet.innerHTML = `
     <div class="sheet-head">
-      <div class="sheet-icon" style="background:${catColor(q.cat)}22">${q.tier === 'weekly' ? '⭐' : catIcon(q.cat)}</div>
+      <div class="sheet-icon" style="background:${catColor(q.cat)}22">${qIcon(q)}</div>
       <div class="row-main"><h3>${esc(q.title)}</h3><div class="row-sub">${esc(q.desc)}</div></div>
       <button class="sheet-close" aria-label="Close">✕</button>
     </div>
@@ -310,13 +312,13 @@ async function completeQuest(q, withPhoto) {
   const card = {
     id: uid(), questId: q.id, title: q.title, cat: q.cat, tier: q.tier, rarity,
     place: q.place, lat: at?.lat ?? q.lat ?? null, lng: at?.lng ?? q.lng ?? null,
-    ts, photoKey, photo, live: photo === 'live', xp, located: q.lat != null,
+    ts, photoKey, photo, live: photo === 'live', xp, located: q.lat != null, icon: q.icon || null, pin: q.pin || null,
   };
   state.cards.unshift(card);
   state.completed[q.id] = Date.now();
   const today = dayKey();
   if (!state.activeDays.includes(today)) state.activeDays.push(today);
-  addFeed(catIcon(q.cat), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
+  addFeed(qIcon(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
   save(true);
 
   closeSheet();
@@ -335,13 +337,13 @@ function cardHTML(c, extraClass = '') {
     <button class="qcard r-${c.rarity} ${extraClass}" data-card="${c.id}">
       <div class="qcard-inner">
         ${c.photoKey ? `<div class="qcard-img" data-photo="${c.photoKey}"></div>`
-          : `<div class="qcard-img qcard-art" style="--cc:${catColor(c.cat)}"><span>${c.tier === 'weekly' ? '⭐' : catIcon(c.cat)}</span></div>`}
+          : `<div class="qcard-img qcard-art" style="--cc:${catColor(c.cat)}"><span>${qIcon(c)}</span></div>`}
         <div class="qcard-info">
           <div class="qcard-title">${esc(c.title)}</div>
           <div class="qcard-sub">${new Date(c.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}${c.place ? ' · ' + esc(c.place) : ''}</div>
         </div>
         <div class="qcard-rarity">${r.name}</div>
-        <div class="qcard-cat">${c.tier === 'weekly' ? '⭐' : catIcon(c.cat)}</div>
+        <div class="qcard-cat">${qIcon(c)}</div>
       </div>
     </button>`;
 }
@@ -426,9 +428,10 @@ function renderQuests() {
     list.innerHTML = `<div class="empty"><div class="big">🧭</div>${pos ? 'Finding quests near you…' : 'Waiting for your location…'}</div>`;
     return;
   }
+  const themeList = (ids) => ids.map((t) => `${THEMES[t].icon} ${THEMES[t].label}`).join(' · ');
   const note = {
-    daily: `New quests every day · ${timeLeftToday()} left`,
-    weekly: `Bigger quests, better cards · ${timeLeftWeek()} left`,
+    daily: `<b>Today:</b> ${themeList(themesForDay())}<br>New places every day · ${timeLeftToday()} left`,
+    weekly: `<b>This week:</b> ${themeList(themesForWeek())}<br>Bigger quests, better cards · ${timeLeftWeek()} left`,
     global: 'Do these anywhere today. Good deeds count too.',
   }[questTab];
   const sorted = quests.slice().sort((a, b) => (!!state.completed[a.id] - !!state.completed[b.id]) || ((distanceTo(a) ?? 0) - (distanceTo(b) ?? 0)));
@@ -437,7 +440,7 @@ function renderQuests() {
     const done = state.completed[q.id];
     const d = distanceTo(q);
     return `<button class="row ${done ? 'done' : ''}" data-q="${esc(q.id)}">
-      <div class="sheet-icon" style="background:${catColor(q.cat)}22">${q.tier === 'weekly' ? '⭐' : catIcon(q.cat)}</div>
+      <div class="sheet-icon" style="background:${catColor(q.cat)}22">${qIcon(q)}</div>
       <div class="row-main"><div class="row-title">${esc(q.title)}</div><div class="row-sub">${done ? 'Completed' : d != null ? (inRange(q) ? 'You’re here!' : fmtDist(d) + ' away') : esc(q.desc)}</div></div>
       <div class="row-right">${done ? '✓' : '+' + questXP(state, q) + ' XP'}</div>
     </button>`;
