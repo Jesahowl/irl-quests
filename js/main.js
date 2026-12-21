@@ -8,7 +8,7 @@ import {
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-21.4'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-21.5'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 let pos = null; // current position {lat,lng,acc,ts}
@@ -406,23 +406,57 @@ function questMetaTags(q) {
   return tags.join('');
 }
 
+// Text at the top of the pop-up, such as "Weekly nature quest".
+function questKind(q) {
+  const cat = q.cat === 'animal' ? 'Animal' : CATS[q.cat]?.label || 'Explore';
+  const prefix = q.tier === 'weekly' ? 'Weekly ' : q.nearby ? 'Nearby ' : '';
+  return `${prefix}${prefix ? cat.toLowerCase() : cat} quest`;
+}
+
+const SHEET_ICONS = {
+  camera: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  directions: '<path d="M20 4L4 11l7 2 2 7z" fill="currentColor"/>',
+};
+const sheetIcon = (name) => `<svg class="qp-icon" viewBox="0 0 24 24" aria-hidden="true">${SHEET_ICONS[name]}</svg>`;
+
+// Quest text comes as "What to do. Photo bonus: idea. Anything else."
+function questTextHTML(q) {
+  const m = q.desc.match(/^(.*?)\s*Photo bonus: ([^.]+)\.\s*(.*)$/s);
+  if (!m) return `<p>${esc(q.desc)}</p>`;
+  const [, task, photo, rest] = m;
+  return `<p>${esc([task, rest].filter(Boolean).join(' '))}</p>
+    <p class="qp-photo">${sheetIcon('camera')}<span>Optional photo: ${esc(photo)}. <b>Up to +${PHOTO_BONUS.live * 100}% XP</b></span></p>`;
+}
+
 function renderSheet() {
   const q = findQuest(state, selectedQuestId);
   const sheet = $('#map-sheet');
   if (!q) { closeSheet(); return; }
   const done = state.completed[q.id];
   const ok = inRange(q);
+  const d = distanceTo(q);
+  const where = done ? 'Completed' : d == null ? '—' : ok ? 'You’re here' : fmtDist(d);
   sheet.classList.remove('hidden');
+  sheet.style.setProperty('--qc', CATS[q.cat]?.deep || CATS.explore.deep);
   sheet.innerHTML = `
-    <div class="sheet-head">
-      <img class="sheet-sticker" src="${MapView.stickerSrc(q)}" alt="">
-      <div class="row-main"><h3>${esc(q.title)}</h3><div class="row-sub">${esc(q.desc)}</div></div>
-      <button class="sheet-close" aria-label="Close">✕</button>
+    <div class="qp-frame">
+      <div class="qp-top"><span>${questKind(q)}</span><button class="sheet-close" aria-label="Close">✕</button></div>
+      <div class="qp-art"><img src="${MapView.stickerSrc(q)}" alt=""><h3>${esc(q.title)}</h3></div>
+      <div class="qp-body">
+        ${questTextHTML(q)}
+        <dl class="qp-stats">
+          <div><dt>Distance</dt><dd>${where}</dd></div>
+          <div><dt>Ends in</dt><dd>${q.tier === 'weekly' ? timeLeftWeek() : timeLeftToday()}</dd></div>
+          <div><dt>Reward</dt><dd>${questXP(state, q)} XP</dd></div>
+        </dl>
+        <div class="qp-actions">
+          ${done ? '<button class="btn qp-main" data-view>View your card</button>'
+            : ok ? `<button class="btn qp-main" data-go>${sheetIcon('check')}Check in</button><button class="btn qp-alt" data-go-photo>${sheetIcon('camera')}Add photo</button>`
+            : `<button class="btn qp-main" data-dir>${sheetIcon('directions')}Get directions</button>`}
+        </div>
+      </div>
     </div>
-    <div class="sheet-meta">${questMetaTags(q)}</div>
-    ${done ? `<button class="btn ghost block" data-view>View your card</button>`
-      : ok ? checkInButtons()
-      : `<button class="btn ghost block" data-dir>Get within ${COMPLETE_RADIUS_M} m to complete · Directions</button>`}
   `;
   sheet.querySelector('.sheet-close').onclick = closeSheet;
   sheet.querySelector('[data-go]')?.addEventListener('click', () => completeQuest(q, false));
@@ -439,12 +473,6 @@ function renderSheet() {
 // =============== Completing a quest ===============
 // Being at the pin is the proof. A photo is optional and earns bonuses.
 const PHOTO_BONUS = { live: 0.5, device: 0.25 };
-function checkInButtons() {
-  return `<div class="modal-actions" style="margin-top:0">
-    <button class="btn primary block" data-go>✓ Check in</button>
-    <button class="btn ghost block" data-go-photo>📸 Check in + photo · +50% XP</button>
-  </div>`;
-}
 
 async function completeQuest(q, withPhoto) {
   if (state.completed[q.id]) return;
