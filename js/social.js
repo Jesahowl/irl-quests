@@ -29,7 +29,7 @@ const segments = (attr, list, on, label) => `<div class="tabs" role="group" aria
 const feedTabs = (on) => segments('data-feed', [['friends', 'Friends'], ['mine', 'My journal']], on, 'Journal');
 const socialCard = (c, opts = {}) => tradingCard({ name: questSticker(c), title: c.title, hue: 'r-' + c.rarity, el: 'div', ...opts });
 
-// game: { quests(), avatar(), showModal, toast }
+// game: { quests(), avatar(), showScreen, showModal, toast }
 export function createSocial(source, game) {
   const pages = {};
   let partyTab = 'nearby';
@@ -38,6 +38,7 @@ export function createSocial(source, game) {
     if (!pages[name]) {
       const el = document.createElement('div');
       el.className = 'screen-scroll social hidden';
+      el.innerHTML = `${source.sample ? '<p class="sample-note">Preview with made-up players</p>' : ''}<div></div>`;
       $(`#screen-${HOME[name]}`).append(el);
       pages[name] = el;
     }
@@ -52,7 +53,7 @@ export function createSocial(source, game) {
   async function open(name) {
     show(name, true);
     page(name).scrollTop = 0;
-    await RENDER[name](page(name));
+    await RENDER[name](page(name).lastElementChild);
   }
   const close = (name) => pages[name] && show(name, false);
   const back = (name) => `<button class="round-btn" data-back="${name}" aria-label="Back">${icon('prev')}</button>`;
@@ -232,6 +233,8 @@ export function createSocial(source, game) {
   });
 
   return {
+    // Goes to a page from anywhere in the game.
+    goTo(name) { game.showScreen(HOME[name]); open(name); },
     // The row on a game screen that leads to the page about it.
     entry(screen) {
       if (screen === 'feed') return feedTabs('mine');

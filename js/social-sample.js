@@ -29,6 +29,7 @@ export function sampleSource() {
     { id: 'o4', name: 'Leo', avatar: 'tiger', gives: card('East Oval', 'explore', 'sport', 'uncommon', 'East Oval', '11 Dec'), wants: card('The Blue Wall', 'explore', 'art', 'uncommon'), youHave: 2 },
   ];
   return {
+    sample: true,
     parties: (tab) => wait(parties.filter((p) => p.tab === tab)),
     setParty(id, status) {
       const p = parties.find((x) => x.id === id);

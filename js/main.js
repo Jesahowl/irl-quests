@@ -10,7 +10,7 @@ import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.4'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.5'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -27,7 +27,7 @@ let journalDay = null; // 'YYYY-MM-DD' picked in the calendar
 let journalMonth = null; // first day of the month shown
 let screen = 'map';
 let selectedQuestId = null;
-let social = null; // the screens for playing with others, off until there's a server (see startSocialPreview)
+let social = null; // the screens for playing with others, off unless the preview is on (see startSocial)
 
 // =============== Helpers ===============
 const save = (now) => saveState(state, now);
@@ -912,10 +912,13 @@ function renderMe() {
     </div>
 
     ${head('Coming next')}
+    <p class="section-note coming-note">Tap one to try it early, with made-up players.</p>
     <div class="group">
-      ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings'], ['tab-cards', 'Trading', 'Swap cards with other players'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
-        .slice(social ? 3 : 0)
-        .map(([n, t, d]) => `<div class="line">${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div></div>`).join('')}
+      ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP', 'parties'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings', 'league'], ['tab-cards', 'Trading', 'Swap cards with other players', 'offers'], ['tab-feed', 'Friends’ cards', 'See what your friends find', 'friends'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
+        .map(([n, t, d, page]) => {
+          const inside = `${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div>`;
+          return page ? `<button class="line tap" data-try="${page}">${inside}${icon('next')}</button>` : `<div class="line">${inside}</div>`;
+        }).join('')}
     </div>
 
     ${head('Settings')}
@@ -928,12 +931,21 @@ function renderMe() {
       ${tag('#2f7cf6', 'Quest nearby', 'Tell me while I’m walking', toggle('Quest nearby', 'data-nearby', !state.settings.quietNearby))}
       ${tag('#8f8f9a', 'Test mode', 'Tap the map to move', toggle('Test mode', 'data-sim', state.settings.simulate))}
       ${tag('#ffc833', 'Units', state.settings.miles ? 'Miles' : 'Kilometres', icon('next'), 'data-units')}
+      ${state.settings.preview ? tag('#2fae5b', 'Multiplayer preview', 'Made-up players', toggle('Multiplayer preview', 'data-preview', true)) : ''}
       ${tag('#e5484d', 'Reset game', 'Deletes everything on this phone', icon('next'), 'data-reset')}
     </div>
     <p class="section-note">IRL Quests, build ${APP_BUILD}. Progress is saved on this phone only.</p>
   `;
   $$('[data-skill]', root).forEach((b) => (b.onclick = () => showSkill(b.dataset.skill)));
   $$('[data-medal]', root).forEach((b) => (b.onclick = () => showMedal(ACHIEVEMENTS.find((a) => a.id === b.dataset.medal))));
+  $$('[data-try]', root).forEach((b) => (b.onclick = async () => {
+    try { await startSocial(); } catch { toast('Couldn’t open that. Check your connection and try again.'); return; }
+    state.settings.preview = true;
+    save();
+    social.goTo(b.dataset.try);
+  }));
+  const previewOff = root.querySelector('[data-preview]');
+  if (previewOff) previewOff.onclick = () => { state.settings.preview = false; saveState(state, true); location.reload(); };
   root.querySelector('[data-nearby]').onclick = () => { state.settings.quietNearby = !state.settings.quietNearby; save(); renderMe(); };
   root.querySelector('[data-units]').onclick = () => {
     state.settings.miles = !state.settings.miles;
@@ -1040,14 +1052,15 @@ function bindUI() {
   });
 }
 
-// Adding ?preview=social to the address shows the social screens with made-up players.
-async function startSocialPreview() {
-  if (new URLSearchParams(location.search).get('preview') !== 'social') return;
+// The social screens, with made-up players until there's a server.
+// On once someone taps one under "Coming next", or with ?preview=social in the address.
+async function startSocial() {
+  if (social) return;
   const [{ createSocial }, { sampleSource }] = await Promise.all([import('./social.js'), import('./social-sample.js')]);
   document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/social.css' }));
   social = createSocial(sampleSource(), {
     quests: () => allQuests(state).filter((q) => q.lat != null && !state.completed[q.id]).sort(byDistance),
-    avatar: avatarSticker, showModal, toast,
+    avatar: avatarSticker, showScreen, showModal, toast,
   });
   renderScreen();
   social.onScreen(screen);
@@ -1055,7 +1068,8 @@ async function startSocialPreview() {
 
 function boot() {
   bindUI();
-  startSocialPreview().catch((e) => console.warn('Social preview failed', e));
+  const previewOn = state.settings.preview || new URLSearchParams(location.search).get('preview') === 'social';
+  if (previewOn) startSocial().catch((e) => console.warn('Social preview failed', e));
   if (!state.player) onboarding();
   else { renderHUD(); startGeolocation(); }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

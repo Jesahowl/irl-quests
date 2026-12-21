@@ -153,6 +153,7 @@ h3, p { margin: 0; }
 /* ---------- Grouped rows ---------- */
 .group { display: block; width: 100%; background: #fff; border-radius: 20px; text-align: left; }
 .line { display: flex; align-items: center; gap: 11px; padding: 10px 14px 10px 10px; font-size: 16px; line-height: 20px; }
+button.line { width: 100%; text-align: left; }
 .line + .line { border-top: 1px solid var(--line); }
 .line > .row-main:first-child { padding-left: 4px; }
 .line > .stk { width: 44px; height: 44px; }
@@ -165,6 +166,7 @@ h3, p { margin: 0; }
 .sec-head h2 { margin: 0 0 9px; }
 .sec-head span { font-size: 15px; font-weight: 600; color: var(--muted); }
 .sec-head span.hot { color: var(--accent); font-weight: 700; }
+.coming-note.section-note { margin: -4px 2px 10px; }
 .section-note { font-size: 14px; line-height: 19px; color: var(--muted); margin: 10px 2px 0; }
 .empty { text-align: center; color: var(--muted); font-size: 16px; line-height: 21px; padding: 26px 24px; background: #fff; border-radius: 20px; }
 .empty .stk { width: 84px; height: 84px; margin: 0 auto 8px; }
