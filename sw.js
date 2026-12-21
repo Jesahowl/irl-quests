@@ -1,5 +1,5 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
-const VERSION = 'irlq-v1';
+const VERSION = 'irlq-v2';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/camera.js', './js/map.js',

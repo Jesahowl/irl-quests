@@ -41,6 +41,7 @@ export function initMap(container, center, { onTap } = {}) {
       map.setStyle(RASTER_STYLE);
     }
   });
+  map.on('style.load', hideBusStops);
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
 
@@ -48,6 +49,33 @@ export function initMap(container, center, { onTap } = {}) {
   el.className = 'me-dot';
   meMarker = new maplibregl.Marker({ element: el }).setLngLat([center.lng, center.lat]).addTo(map);
   return map;
+}
+
+// ---------- Hide bus stops ----------
+// OpenMapTiles puts bus stops in the "poi" source layer with class "bus"
+// (subclass bus_stop / bus_station). Add an exclusion to every layer that draws it.
+const LEGACY_OPS = new Set(['==', '!=', '<', '>', '<=', '>=', 'in', '!in', 'has', '!has', 'all', 'any', 'none']);
+function isLegacyFilter(f) {
+  if (!Array.isArray(f) || !LEGACY_OPS.has(f[0])) return false;
+  if (['all', 'any', 'none'].includes(f[0])) return f.slice(1).every(isLegacyFilter);
+  return typeof f[1] === 'string';
+}
+function hideBusStops() {
+  const style = map.getStyle();
+  for (const layer of style?.layers || []) {
+    if (layer['source-layer'] !== 'poi') continue;
+    const existing = map.getFilter(layer.id);
+    let filter;
+    if (existing && isLegacyFilter(existing)) {
+      filter = ['all', existing, ['!=', 'class', 'bus'], ['!in', 'subclass', 'bus_stop', 'bus_station']];
+    } else {
+      const noBus = ['all',
+        ['!=', ['get', 'class'], 'bus'],
+        ['!', ['in', ['get', 'subclass'], ['literal', ['bus_stop', 'bus_station']]]]];
+      filter = existing ? ['all', existing, noBus] : noBus;
+    }
+    map.setFilter(layer.id, filter);
+  }
 }
 
 export function setMe(pos) {
