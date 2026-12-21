@@ -6,6 +6,9 @@ export const CATS = {
   explore: { label: 'Explore', icon: '🧭', color: '#2f7cf6' },
   nature: { label: 'Nature', icon: '🌿', color: '#30b158' },
   local: { label: 'Local', icon: '☕', color: '#e8890c' },
+  fun: { label: 'Fun', icon: '🎳', color: '#ff375f' },
+  sport: { label: 'Sport', icon: '⚽', color: '#0a9396' },
+  animal: { label: 'Animals', icon: '🐾', color: '#a0522d' },
   mystery: { label: 'Mystery', icon: '❓', color: '#a23cf0' },
   deed: { label: 'Good deed', icon: '💛', color: '#e5484d' },
   photo: { label: 'Photo', icon: '📸', color: '#5b4cf5' },
@@ -13,52 +16,134 @@ export const CATS = {
 
 export const COMPLETE_RADIUS_M = 60; // how close you need to be to a pin
 
-const POI_TEMPLATES = [
-  { match: (t) => ['park', 'garden', 'nature_reserve'].includes(t.leisure) || t.natural === 'wood',
-    cat: 'nature', fallback: 'a local park',
+// Daily themes. Each day (same for every player) a few themes are "in season",
+// and quests are drawn from those places only, so the map changes day to day.
+export const THEMES = {
+  outdoors: { label: 'Outdoors', icon: '🌳' },
+  local: { label: 'Eat & shop local', icon: '🍜' },
+  culture: { label: 'Art & history', icon: '🏛' },
+  views: { label: 'Views & walks', icon: '🌄' },
+  play: { label: 'Play', icon: '🛝' },
+  sport: { label: 'Sport', icon: '⚽' },
+  animals: { label: 'Animals', icon: '🐾' },
+  books: { label: 'Books', icon: '📚' },
+};
+const THEMES_PER_DAY = 3;
+
+// Place types. pin = sticker name on the map (icons/pins/<pin>.svg),
+// cat = broad category (labels, XP bonuses), theme = daily rotation group.
+const NOBRAND = '[!"brand"]';
+const PLACES = [
+  { pin: 'nature', cat: 'nature', theme: 'outdoors', icon: '🌿', fallback: 'a local park',
+    q: ['["leisure"~"^(park|garden|nature_reserve)$"]', '["natural"="wood"]'],
+    match: (t) => ['park', 'garden', 'nature_reserve'].includes(t.leisure) || t.natural === 'wood',
     titles: ['Find something blooming in {n}', 'Spot a bird at {n}', 'Find the biggest tree in {n}', 'Leaf hunt at {n}'],
-    desc: 'Head to {n} and photograph the living thing you find. Nature cards are the prettiest in your binder.' },
-  { match: (t) => ['cafe', 'bakery', 'ice_cream'].includes(t.amenity) || t.shop === 'bakery',
-    cat: 'local', fallback: 'a local café',
+    desc: 'Check in at {n}. Photo bonus: the best living thing you find.' },
+  { pin: 'beach', cat: 'nature', theme: 'outdoors', icon: '🏖', fallback: 'the beach',
+    q: ['["natural"="beach"]'], match: (t) => t.natural === 'beach',
+    titles: ['Toes in the sand at {n}', 'Beach day: {n}', 'Shell hunt at {n}'],
+    desc: 'Check in at {n}. Photo bonus: the waterline or a shell.' },
+  { pin: 'local', cat: 'local', theme: 'local', icon: '☕', fallback: 'a local café',
+    q: ['["amenity"~"^(cafe|ice_cream)$"]' + NOBRAND, '["shop"="bakery"]' + NOBRAND, '["amenity"="bakery"]'],
+    match: (t) => ['cafe', 'bakery', 'ice_cream'].includes(t.amenity) || t.shop === 'bakery',
     titles: ['Treat yourself at {n}', 'Coffee run: {n}', 'Support local: {n}'],
-    desc: 'Grab something small at {n} and snap it. Local quests help the places that make your area yours.' },
-  { match: (t) => ['books', 'gift', 'art', 'music'].includes(t.shop) || t.amenity === 'marketplace',
-    cat: 'local', fallback: 'a local shop',
+    desc: 'Check in at {n} and grab something small. Local quests help the places that make your area yours.' },
+  { pin: 'local', cat: 'local', theme: 'local', icon: '🛍', fallback: 'a local shop',
+    q: ['["shop"~"^(books|gift|art|music)$"]' + NOBRAND, '["amenity"="marketplace"]'],
+    match: (t) => ['books', 'gift', 'art', 'music'].includes(t.shop) || t.amenity === 'marketplace',
     titles: ['Browse {n}', 'Find a hidden gem at {n}'],
-    desc: 'Visit {n} and photograph the most interesting thing on the shelves.' },
-  { match: (t) => t.tourism === 'artwork',
-    cat: 'explore', fallback: 'a public artwork',
+    desc: 'Check in at {n}. Photo bonus: the most interesting thing on the shelves.' },
+  { pin: 'food', cat: 'local', theme: 'local', icon: '🍜', fallback: 'a local eatery',
+    q: ['["amenity"~"^(restaurant|food_court)$"]' + NOBRAND, '["amenity"="fast_food"]' + NOBRAND, '["street_vendor"="yes"]'],
+    match: (t) => ['restaurant', 'fast_food', 'food_court'].includes(t.amenity) || t.street_vendor === 'yes',
+    titles: ['Taste test: {n}', 'Try something new at {n}', 'Lunch quest: {n}'],
+    desc: 'Check in at {n}. Photo bonus: whatever you order.' },
+  { pin: 'art', cat: 'explore', theme: 'culture', icon: '🎨', fallback: 'a public artwork',
+    q: ['["tourism"="artwork"]'], match: (t) => t.tourism === 'artwork',
     titles: ['Art hunt: {n}', 'Find the artwork: {n}'],
-    desc: 'Track down {n} and get a photo of it. Bonus points for a creative angle.' },
-  { match: (t) => !!t.historic,
-    cat: 'explore', fallback: 'a historic spot',
+    desc: 'Track down {n} and check in. Photo bonus: a creative angle.' },
+  { pin: 'history', cat: 'explore', theme: 'culture', icon: '🏰', fallback: 'a historic spot',
+    q: ['["historic"]'], match: (t) => !!t.historic,
     titles: ['History hunt: {n}', 'Uncover {n}'],
-    desc: 'Find {n} and photograph it. Read any plaque while you are there.' },
-  { match: (t) => t.tourism === 'viewpoint',
-    cat: 'explore', fallback: 'a viewpoint',
-    titles: ['Catch the view at {n}'],
-    desc: 'Get to {n} and capture the view.' },
-  { match: (t) => t.amenity === 'library',
-    cat: 'explore', fallback: 'the library',
+    desc: 'Find {n} and check in. Read any plaque while you are there.' },
+  { pin: 'museum', cat: 'explore', theme: 'culture', icon: '🏛', fallback: 'a museum',
+    q: ['["tourism"~"^(museum|gallery)$"]', '["amenity"="arts_centre"]'],
+    match: (t) => ['museum', 'gallery'].includes(t.tourism) || t.amenity === 'arts_centre',
+    titles: ['Culture stop: {n}', 'Gallery walk: {n}', 'Find your favourite piece at {n}'],
+    desc: 'Visit {n} and check in. Photo bonus: your favourite piece (where photos are allowed).' },
+  { pin: 'view', cat: 'explore', theme: 'views', icon: '🌄', fallback: 'a viewpoint',
+    q: ['["tourism"="viewpoint"]'], match: (t) => t.tourism === 'viewpoint',
+    titles: ['Catch the view at {n}', 'Lookout walk: {n}'],
+    desc: 'Walk up to {n} and check in. Photo bonus: the view.' },
+  { pin: 'library', cat: 'explore', theme: 'books', icon: '📚', fallback: 'the library',
+    q: ['["amenity"="library"]'], match: (t) => t.amenity === 'library',
     titles: ['Bookworm: visit {n}'],
-    desc: 'Pop into {n} and photograph a book cover that catches your eye.' },
-  { match: (t) => t.amenity === 'fountain',
-    cat: 'explore', fallback: 'a fountain',
+    desc: 'Pop into {n} and check in. Photo bonus: a book cover that catches your eye.' },
+  { pin: 'bookbox', cat: 'explore', theme: 'books', icon: '📖', fallback: 'a street library',
+    q: ['["amenity"="public_bookcase"]'], match: (t) => t.amenity === 'public_bookcase',
+    titles: ['Street library: {n}', 'Take a book, leave a book'],
+    desc: 'Find {n} and check in. Swap a book if you have one.' },
+  { pin: 'explore', cat: 'explore', theme: 'views', icon: '⛲', fallback: 'a fountain',
+    q: ['["amenity"="fountain"]'], match: (t) => t.amenity === 'fountain',
     titles: ['Make a wish at {n}'],
-    desc: 'Find {n} and photograph the water.' },
+    desc: 'Find {n} and check in. Photo bonus: the water.' },
+  { pin: 'playground', cat: 'fun', theme: 'play', icon: '🛝', fallback: 'a playground',
+    q: ['["leisure"="playground"]'], match: (t) => t.leisure === 'playground',
+    titles: ['Swing by {n}', 'Be a kid again at {n}'],
+    desc: 'Check in at {n}. One go on the swings is mandatory.' },
+  { pin: 'skate', cat: 'fun', theme: 'play', icon: '🛹', fallback: 'a skate park',
+    q: ['["leisure"="skatepark"]', '["sport"="skateboard"]'], match: (t) => t.leisure === 'skatepark' || t.sport === 'skateboard',
+    titles: ['Drop in at {n}', 'Skate spot: {n}'],
+    desc: 'Check in at {n}. Photo bonus: the best trick you see.' },
+  { pin: 'cinema', cat: 'fun', theme: 'play', icon: '🎬', fallback: 'a cinema',
+    q: ['["amenity"="cinema"]'], match: (t) => t.amenity === 'cinema',
+    titles: ['Movie night at {n}', 'Popcorn quest: {n}'],
+    desc: 'Check in at {n}. Photo bonus: the poster of what you would watch.' },
+  { pin: 'arcade', cat: 'fun', theme: 'play', icon: '🕹', fallback: 'an arcade',
+    q: ['["leisure"="amusement_arcade"]'], match: (t) => t.leisure === 'amusement_arcade',
+    titles: ['High score at {n}', 'Insert coin: {n}'],
+    desc: 'Check in at {n}. Photo bonus: your score.' },
+  { pin: 'bowling', cat: 'fun', theme: 'play', icon: '🎳', fallback: 'a bowling alley',
+    q: ['["leisure"="bowling_alley"]'], match: (t) => t.leisure === 'bowling_alley',
+    titles: ['Strike! {n}', 'Bowl a frame at {n}'],
+    desc: 'Check in at {n}. Photo bonus: your scorecard.' },
+  { pin: 'sport', cat: 'sport', theme: 'sport', icon: '⚽', fallback: 'a sports ground',
+    q: ['["leisure"~"^(pitch|sports_centre|stadium|track)$"]'],
+    match: (t) => ['pitch', 'sports_centre', 'stadium', 'track'].includes(t.leisure),
+    titles: ['Kick about at {n}', 'Shoot some hoops at {n}', 'Get moving at {n}'],
+    desc: 'Check in at {n} and play something, even for five minutes.' },
+  { pin: 'dogs', cat: 'animal', theme: 'animals', icon: '🐕', fallback: 'a dog park',
+    q: ['["leisure"="dog_park"]'], match: (t) => t.leisure === 'dog_park',
+    titles: ['Good dogs at {n}', 'Pup patrol: {n}'],
+    desc: 'Check in at {n}. Photo bonus: a good dog (ask the owner first).' },
+  { pin: 'zoo', cat: 'animal', theme: 'animals', icon: '🦒', fallback: 'the zoo',
+    q: ['["tourism"~"^(zoo|aquarium)$"]'], match: (t) => ['zoo', 'aquarium'].includes(t.tourism),
+    titles: ['Wild visit: {n}', 'Animal spotting at {n}'],
+    desc: 'Check in at {n}. Photo bonus: your favourite animal.' },
 ];
+const placeFor = (tags) => PLACES.find((p) => p.match(tags));
+
+// Themes in season for a given day (same for everyone). Pass a Date.
+export function themesForDay(d = new Date()) {
+  const rng = seeded('themes|' + dayKey(d));
+  return shuffle(rng, Object.keys(THEMES)).slice(0, THEMES_PER_DAY);
+}
+export function themesForWeek(d = new Date()) {
+  const rng = seeded('themes|' + weekKey(d));
+  return shuffle(rng, Object.keys(THEMES)).slice(0, THEMES_PER_DAY + 1);
+}
 
 const MYSTERY = [
-  ['Mystery spot', 'Nobody knows what is here. Walk to the pin and photograph the most interesting thing you can see.'],
-  ['Uncharted corner', 'Walk to the pin and photograph something you have never noticed before.'],
-  ['Hidden cache', 'Something is hidden near this pin. Photograph the strangest object nearby.'],
-  ['Colour hunt', 'Walk to the pin and photograph something blue.'],
-  ['Wanderer’s mark', 'Find the pin and photograph a sign, symbol or marking nearby.'],
-  ['Green patch', 'Walk to the pin and photograph the closest plant or tree.'],
-  ['Texture trail', 'At the pin, get a close-up of an interesting texture: brick, bark, metal.'],
-  ['Look closer', 'At the pin, photograph a tiny detail most people walk past.'],
-  ['Street portrait', 'Photograph the most characterful building at the pin.'],
-  ['Number hunt', 'At the pin, photograph a number you can find (house, sign, plate).'],
+  ['Mystery spot', 'Nobody knows what is here. Check in at the pin. Photo bonus: the most interesting thing you can see.'],
+  ['Uncharted corner', 'Check in at the pin. Photo bonus: something you have never noticed before.'],
+  ['Hidden cache', 'Something is hidden near this pin. Photo bonus: the strangest object nearby.'],
+  ['Colour hunt', 'Check in at the pin. Photo bonus: something blue.'],
+  ['Wanderer’s mark', 'Check in at the pin. Photo bonus: a sign, symbol or marking nearby.'],
+  ['Green patch', 'Check in at the pin. Photo bonus: the closest plant or tree.'],
+  ['Texture trail', 'Check in at the pin. Photo bonus: a close-up of brick, bark or metal.'],
+  ['Look closer', 'Check in at the pin. Photo bonus: a tiny detail most people walk past.'],
+  ['Street portrait', 'Check in at the pin. Photo bonus: the most characterful building.'],
+  ['Number hunt', 'Check in at the pin. Photo bonus: a number you can find nearby.'],
 ];
 
 const ANYWHERE = [
@@ -89,18 +174,13 @@ const DEEDS = [
 ];
 
 // ---------- Overpass ----------
+// One query per place type, each capped, so busy types (restaurants) can't crowd out rare ones.
 async function fetchPOIs(center, radius) {
-  const tags = [
-    '["leisure"~"^(park|garden|nature_reserve)$"]',
-    '["amenity"~"^(cafe|bakery|ice_cream|library|fountain|marketplace)$"]',
-    '["shop"~"^(books|gift|art|music|bakery)$"]',
-    '["tourism"~"^(artwork|viewpoint)$"]',
-    '["historic"]',
-  ];
-  const parts = tags.map((t) => `nwr${t}(around:${radius},${center.lat},${center.lng});`).join('');
-  const q = `[out:json][timeout:15];(${parts});out center 200;`;
+  const around = `(around:${radius},${center.lat},${center.lng})`;
+  const q = '[out:json][timeout:20];' + PLACES.map((p) =>
+    `(${p.q.map((t) => `nwr${t}${around};`).join('')});out center 40;`).join('');
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
+  const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
     const res = await fetch('https://overpass-api.de/api/interpreter', {
       method: 'POST',
@@ -110,32 +190,26 @@ async function fetchPOIs(center, radius) {
     });
     if (!res.ok) throw new Error('Overpass ' + res.status);
     const json = await res.json();
+    const seen = new Set();
     return json.elements
-      .map((e) => ({
-        id: `${e.type}/${e.id}`,
-        lat: e.lat ?? e.center?.lat,
-        lng: e.lon ?? e.center?.lon,
-        tags: e.tags || {},
-      }))
-      .filter((p) => p.lat != null && p.lng != null);
+      .map((e) => ({ id: `${e.type}/${e.id}`, lat: e.lat ?? e.center?.lat, lng: e.lon ?? e.center?.lon, tags: e.tags || {} }))
+      .filter((p) => p.lat != null && p.lng != null && !seen.has(p.id) && seen.add(p.id));
   } finally {
     clearTimeout(timer);
   }
 }
 
 function poiToQuest(rng, poi) {
-  const tpl = POI_TEMPLATES.find((t) => t.match(poi.tags));
-  if (!tpl) return null;
-  const name = poi.tags.name || tpl.fallback;
+  const pl = placeFor(poi.tags);
+  if (!pl) return null;
+  const name = poi.tags.name || pl.fallback;
   const fill = (s) => s.replaceAll('{n}', name);
   return {
-    cat: tpl.cat,
-    title: fill(pick(rng, tpl.titles)),
-    desc: fill(tpl.desc),
+    cat: pl.cat, pin: pl.pin, icon: pl.icon, theme: pl.theme,
+    title: fill(pick(rng, pl.titles)),
+    desc: fill(pl.desc),
     place: poi.tags.name || null,
-    lat: poi.lat,
-    lng: poi.lng,
-    osm: poi.id,
+    lat: poi.lat, lng: poi.lng, osm: poi.id,
   };
 }
 
@@ -149,27 +223,36 @@ function mysteryQuest(rng, center, minM, maxM, existing = []) {
   const used = new Set(existing.map((e) => e.title));
   const choices = MYSTERY.filter(([t]) => !used.has(t));
   const [title, desc] = pick(rng, choices.length ? choices : MYSTERY);
-  return { cat: 'mystery', title, desc, lat: p.lat, lng: p.lng, place: null };
+  return { cat: 'mystery', pin: 'mystery', icon: '❓', title, desc, lat: p.lat, lng: p.lng, place: null };
 }
 
-// Choose POIs spread out (avoid clustering) within [minM, maxM].
-function choosePOIs(rng, pois, center, n, minM, maxM, exclude = new Set()) {
-  const inRange = shuffle(rng, pois.filter((p) => {
+// Choose places spread out, from the themes in season first, with a mix of
+// place types, skipping places used in recent days.
+function choosePOIs(rng, pois, center, n, minM, maxM, { themes, exclude = new Set() }) {
+  const usable = shuffle(rng, pois.filter((p) => {
     const d = haversine(center, p);
-    return d >= minM && d <= maxM && !exclude.has(p.id) && POI_TEMPLATES.some((t) => t.match(p.tags));
+    return d >= minM && d <= maxM && !exclude.has(p.id) && placeFor(p.tags);
   }));
-  // Prefer named places and category variety.
-  inRange.sort((a, b) => (b.tags.name ? 1 : 0) - (a.tags.name ? 1 : 0));
+  // Named places first, then in-season themes first.
+  usable.sort((a, b) => (b.tags.name ? 1 : 0) - (a.tags.name ? 1 : 0));
+  const inSeason = usable.filter((p) => themes.includes(placeFor(p.tags).theme));
+  const offSeason = usable.filter((p) => !themes.includes(placeFor(p.tags).theme));
   const chosen = [];
-  const catCount = {};
-  for (const p of inRange) {
-    if (chosen.length >= n) break;
-    const tpl = POI_TEMPLATES.find((t) => t.match(p.tags));
-    if ((catCount[tpl.cat] || 0) >= Math.ceil(n / 2)) continue;
-    if (chosen.some((c) => haversine(c, p) < 120)) continue;
-    chosen.push(p);
-    catCount[tpl.cat] = (catCount[tpl.cat] || 0) + 1;
-  }
+  const perPin = {};
+  const take = (list, cap) => {
+    for (const p of list) {
+      if (chosen.length >= n) return;
+      const pin = placeFor(p.tags).pin;
+      if ((perPin[pin] || 0) >= cap) continue;
+      if (chosen.some((c) => c.id === p.id || haversine(c, p) < 120)) continue;
+      chosen.push(p);
+      perPin[pin] = (perPin[pin] || 0) + 1;
+    }
+  };
+  take(inSeason, 1); // one of each place type first
+  take(inSeason, 2); // then up to 2 of each
+  take(inSeason, n); // then any in-season place
+  take(offSeason, 1); // only if the area has too few in-season places
   return chosen;
 }
 
@@ -190,11 +273,17 @@ export async function ensureQuests(state, pos) {
   try { pois = await fetchPOIs(pos, 2600); } catch (e) { console.warn('POI fetch failed, using mystery spots', e); }
 
   const area = `${pos.lat.toFixed(2)},${pos.lng.toFixed(2)}`;
+  // Places used in the last week aren't repeated, so the map keeps changing.
+  state.recentPlaces = (state.recentPlaces || []).filter((r) => Date.now() - r.ts < 7 * 86400000);
+  const recent = new Set(state.recentPlaces.map((r) => r.id));
+  const remember = (qs) => qs.forEach((q) => q.osm && state.recentPlaces.push({ id: q.osm, ts: Date.now() }));
 
   if (needDay) {
     const rng = seeded(`${today}|${area}|${state.player?.name || ''}`);
-    const picked = choosePOIs(rng, pois, pos, 6, 120, 1300);
+    const weekIds = new Set((state.anchors[wKey]?.quests || []).map((q) => q.osm).filter(Boolean));
+    const picked = choosePOIs(rng, pois, pos, 6, 120, 1300, { themes: themesForDay(), exclude: new Set([...recent, ...weekIds]) });
     const located = picked.map((p) => poiToQuest(rng, p));
+    remember(located);
     while (located.length < 6) located.push(mysteryQuest(rng, pos, 200, 900, located));
     located.push(mysteryQuest(rng, pos, 250, 800, located));
     const anywhere = shuffle(rng, ANYWHERE).slice(0, 3);
@@ -209,8 +298,9 @@ export async function ensureQuests(state, pos) {
   if (needWeek) {
     const rng = seeded(`${week}|${area}`);
     const dayIds = new Set((state.anchors[dKey]?.quests || []).map((q) => q.osm).filter(Boolean));
-    const picked = choosePOIs(rng, pois, pos, 3, 900, 2600, dayIds);
+    const picked = choosePOIs(rng, pois, pos, 3, 900, 2600, { themes: themesForWeek(), exclude: dayIds });
     const located = picked.map((p) => poiToQuest(rng, p));
+    remember(located);
     while (located.length < 3) located.push(mysteryQuest(rng, pos, 1000, 2200, located));
     const quests = located.map((q, i) => ({
       ...q, id: `${wKey}:${area}:W${i}`, tier: 'weekly', xp: 150,
