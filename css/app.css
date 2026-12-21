@@ -104,6 +104,7 @@ h3 { font-size: 16px; margin: 0 0 4px; }
   animation: sheetUp .28s cubic-bezier(.2,.8,.2,1);
 }
 @keyframes sheetUp { from { transform: translateY(30px); opacity: 0; } }
+.sheet-sticker { width: 60px; height: 60px; flex: none; margin: -4px 0 0 -4px; }
 .sheet-head { display: flex; gap: 12px; align-items: flex-start; }
 .sheet-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px; flex: none; }
 .sheet-close { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: rgba(120,120,128,.14); font-size: 14px; flex: none; }

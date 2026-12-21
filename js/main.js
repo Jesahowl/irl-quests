@@ -247,7 +247,7 @@ function renderSheet() {
   sheet.classList.remove('hidden');
   sheet.innerHTML = `
     <div class="sheet-head">
-      <div class="sheet-icon" style="background:${catColor(q.cat)}22">${q.tier === 'weekly' ? '⭐' : catIcon(q.cat)}</div>
+      <img class="sheet-sticker" src="${MapView.stickerSrc(q)}" alt="">
       <div class="row-main"><h3>${esc(q.title)}</h3><div class="row-sub">${esc(q.desc)}</div></div>
       <button class="sheet-close" aria-label="Close">✕</button>
     </div>
