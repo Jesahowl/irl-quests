@@ -6,10 +6,11 @@ import {
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
 } from './progress.js';
 import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, swipeRow } from './looks.js';
+import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.4'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.5'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -573,12 +574,11 @@ async function completeQuest(q, withPhoto) {
   renderScreen();
 }
 
-const shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 function cardHTML(c, { cls = '', foot = false, tag = false, el = 'button' } = {}) {
   return tradingCard({
     name: questSticker(c), title: c.title, hue: 'r-' + c.rarity, photoKey: c.photoKey, cls, el,
     tag: tag ? rarityOf(c.rarity).name : '',
-    foot: foot ? `<span>${esc(c.place || CATS[c.cat]?.label || '')}</span><span>${shortDate.format(c.ts)}</span>` : '',
+    foot: foot ? statStrip(c) : '',
     attrs: el === 'button' ? `data-card="${c.id}" aria-label="${esc(c.title)}, ${rarityOf(c.rarity).name} card"` : '',
   });
 }
@@ -632,14 +632,15 @@ function cardBackHTML(c) {
   const r = rarityOf(c.rarity);
   const nth = state.cards.filter((x) => x.ts < c.ts).length + 1;
   const total = RARITIES.reduce((n, x) => n + x.weight, 0);
-  const rows = [['Found', new Date(c.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })],
-    ['Rarity', r.name], ['Earned', `${c.xp} XP`],
+  const rows = [...(c.place && !c.title.includes(c.place) ? [['Place', c.place]] : []), ['Found', new Date(c.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })],
+    ['Earned', `${c.xp} XP`],
     ...(c.photo || c.photoKey ? [['Photo bonus', `+${(c.photo === 'live' || c.live ? PHOTO_BONUS.live : PHOTO_BONUS.device) * 100}% XP`]] : []),
     ['Quest', `${CATS[c.cat]?.label || 'Explore'}${c.tier === 'weekly' ? ', weekly' : ''}`], ['Your card', `Number ${nth}`]];
   return `<div class="cb hue r-${c.rarity}"><div class="cb-frame">
     <h2>${esc(c.title)}</h2>
     <div class="cb-body">
       ${c.lat != null ? `<div class="cb-map"><div data-still></div><img src="./icons/pins/${questSticker(c)}.svg" alt=""></div>` : ''}
+      ${statBars(c)}
       <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <p>${c.rarity === 'common' ? 'More than half of all cards come out Common.' : `About 1 in ${Math.round(total / r.weight)} cards comes out ${r.name}.`}</p>
     </div></div></div>`;
@@ -657,15 +658,22 @@ function showCard(c) {
       </button>
     </div>
     <p class="burst-text">Tap the card to flip it</p>
-    ${c.lat != null ? '<div class="burst-actions"><button class="btn dark block" data-where>Show on map</button></div>' : ''}`, (root, close) => {
+    <div class="burst-actions two">
+      ${state.cards.length > 1 ? '<button class="btn" data-compare>Compare</button>' : ''}
+      ${c.lat != null ? '<button class="btn dark" data-where>Show on map</button>' : ''}
+    </div>`, (root, close) => {
     hydratePhotos(root);
     const flip = $('[data-flip]', root);
     flip.onclick = () => { flip.classList.toggle('to-front'); flip.classList.add('moving'); };
     const still = $('[data-still]', root);
     if (still) clear = MapView.stillMap(still, c);
     $('[data-where]', root)?.addEventListener('click', () => { close(); showScreen('map'); MapView.flyTo(c); });
+    $('[data-compare]', root)?.addEventListener('click', () => { close(); duels.compare(c); });
   }, { look: `burst card-look r-${c.rarity}` }).then(() => clear?.());
 }
+
+// =============== Duels ===============
+const duels = createDuels({ state, save, gainXP, hydratePhotos, confetti, onClose: () => renderScreen() });
 
 // =============== Screens ===============
 const RENDER = { quests: renderQuests, cards: renderCards, feed: renderFeed, me: renderMe };
@@ -752,6 +760,7 @@ function renderCards() {
     <div class="screen-head"><h1>${showcase ? 'Showcase' : 'All cards'}</h1><button class="link" data-view>${showcase ? `See all ${total}` : 'Showcase'}</button></div>
     ${showcase ? (deck.length ? `<div class="stage hue" id="stage"><div class="swipe" id="showcase">${deck.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div></div>` : none) : ''}
     ${chips}
+    ${showcase ? duels.entry() : ''}
     ${showcase && social ? social.entry('cards') : ''}
     ${showcase
       ? `<h2>Latest</h2><div class="card-row">${state.cards.slice(0, 4).map((c) => cardHTML(c, { cls: 'mini' })).join('')}</div>`
@@ -759,6 +768,7 @@ function renderCards() {
   root.querySelector('[data-view]').onclick = () => { cardsView = showcase ? 'all' : 'showcase'; rarityFilter = null; renderCards(); root.scrollTop = 0; };
   $$('[data-r]', root).forEach((b) => (b.onclick = () => { rarityFilter = rarityFilter === b.dataset.r ? null : b.dataset.r; renderCards(); }));
   bindCards(root);
+  root.querySelector('[data-duel]')?.addEventListener('click', () => duels.open());
   if (deck.length) {
     const stage = $('#stage');
     const row = swipeRow($('#showcase'), { tilt: 7, onCenter: (i) => { stage.className = `stage hue r-${deck[i].rarity}`; } });

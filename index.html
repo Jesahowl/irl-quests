@@ -14,6 +14,7 @@
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/duel.css" />
   <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
   <link rel="modulepreload" href="js/main.js" />
   <link rel="modulepreload" href="js/looks.js" />
@@ -136,6 +137,9 @@
     </div>
     <input id="cam-file" type="file" accept="image/*" capture="environment" class="hidden" />
   </div>
+
+  <!-- Duels and comparing cards -->
+  <div id="duel" class="overlay duel hidden" role="dialog" aria-modal="true" aria-label="Duel"></div>
 
   <!-- Generic modal -->
   <div id="modal" class="overlay modal hidden" role="dialog" aria-modal="true">

@@ -451,6 +451,8 @@ button.line { width: 100%; text-align: left; }
 .burst-text { font-size: 17px; font-weight: 700; }
 .modal-card .burst-text { margin-bottom: 4px; }
 .burst-actions { position: relative; width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.burst-actions.two { flex-direction: row; }
+.burst-actions.two .btn { flex: 1; padding: 0 10px; }
 .recap .tc.big { width: min(200px, 52vw); }
 .recap .stat-row, .recap .rarities { width: 100%; margin: 0; }
 .recap .stat-row { text-align: left; }

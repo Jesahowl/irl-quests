@@ -1,6 +1,6 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
 // Bump VERSION with every release: phones then fetch the whole new version at once and switch over.
-const VERSION = 'irlq-v9';
+const VERSION = 'irlq-v10';
 const TILE_LIMIT = 800;
 const STICKERS = [
   'explore', 'nature', 'local', 'mystery', 'deed', 'weekly', 'done', 'beach', 'playground', 'skate', 'museum', 'food',
@@ -13,8 +13,8 @@ const OBJECTS = [
 ];
 const TABS = ['map', 'quests', 'cards', 'feed', 'me'];
 const SHELL = [
-  './', './index.html', './css/app.css', './manifest.webmanifest',
-  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/camera.js', './js/map.js', './js/looks.js', './js/social.js', './js/social-sample.js', './css/social.css',
+  './', './index.html', './css/app.css', './css/duel.css', './manifest.webmanifest',
+  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/camera.js', './js/map.js', './js/looks.js', './js/duel.js', './js/duel-rules.js', './js/social.js', './js/social-sample.js', './css/social.css',
   './vendor/maplibre/maplibre-gl.js', './vendor/maplibre/maplibre-gl.css',
   './icons/icon-192.png', './icons/apple-touch-icon.png',
   ...STICKERS.flatMap((n) => [`./icons/pins/${n}.svg`, `./icons/stickers/${n}.svg`]),
