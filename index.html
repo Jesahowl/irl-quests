@@ -13,26 +13,34 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css" />
   <link rel="stylesheet" href="css/app.css" />
+  <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
+  <link rel="modulepreload" href="js/main.js" />
+  <link rel="modulepreload" href="js/looks.js" />
+  <link rel="modulepreload" href="js/quests.js" />
+  <link rel="modulepreload" href="js/progress.js" />
+  <link rel="modulepreload" href="js/store.js" />
+  <link rel="modulepreload" href="js/util.js" />
+  <link rel="modulepreload" href="js/camera.js" />
+  <link rel="modulepreload" href="js/map.js" />
+  <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
+  <link rel="preload" as="style" href="vendor/maplibre/maplibre-gl.css" />
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
 </head>
 <body>
   <div id="app">
     <!-- Top HUD -->
     <header id="hud">
       <button id="hud-profile" class="hud-avatar" aria-label="Open profile">
-        <span id="hud-avatar">🧭</span>
+        <span id="hud-avatar"><img class="stk" src="./icons/stickers/explore.svg" alt="" /></span>
         <span id="hud-level" class="hud-level">1</span>
       </button>
       <div class="hud-main">
         <div class="hud-name" id="hud-name">Explorer</div>
         <div class="xpbar"><div class="xpbar-fill" id="hud-xpfill"></div></div>
-        <div class="hud-sub" id="hud-xptext">0 / 100 XP</div>
       </div>
-      <div class="hud-stats">
-        <div class="hud-chip" title="Streak">🔥 <span id="hud-streak">0</span></div>
-        <div class="hud-chip" title="Walked today">👟 <span id="hud-walk">0 m</span></div>
-      </div>
+      <div class="hud-chip" title="Day streak"><img src="./icons/stickers/flame.svg" alt="Streak" /><span id="hud-streak">0</span></div>
+      <div class="hud-chip" title="Walked today"><img src="./icons/stickers/shoe.svg" alt="Walked today" /><span id="hud-walk">0 m</span></div>
     </header>
 
     <main id="screens">
@@ -40,29 +48,28 @@
       <section class="screen active" id="screen-map">
         <div id="map"></div>
         <div id="gps-status" class="gps-status">Finding you…</div>
-        <button id="btn-recenter" class="fab fab-recenter" aria-label="Recenter">◎</button>
-        <button id="btn-explore" class="explore-btn" aria-label="Open explore"><span>🔎</span> Explore <b id="btn-explore-count"></b></button>
-        <div id="map-sheet" class="map-sheet hidden"></div>
-        <div id="explore" class="explore" data-snap="closed">
-          <div class="ex-grab">
-            <div class="ex-handle"></div>
-            <div class="ex-head">
-              <div><div class="ex-title">Explore</div><div class="ex-sub" id="ex-sub"></div></div>
-              <div class="ex-head-btns">
-                <button class="ex-filter-btn" id="ex-reset">Reset</button>
-                <button class="sheet-close" id="ex-close" aria-label="Close explore">✕</button>
-              </div>
-            </div>
+        <button id="btn-recenter" class="fab fab-recenter" aria-label="Center the map on me"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></button>
+        <button id="btn-explore" class="explore-btn"><img src="./icons/stickers/explore.svg" alt="" />Explore <b id="btn-explore-count"></b></button>
+        <div id="map-sheet" class="map-sheet quest-pop hue hidden"></div>
+        <div id="explore" class="explore hidden">
+          <div class="ex-top">
+            <button class="ex-pill" id="ex-filter" aria-expanded="false" aria-controls="ex-panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="ex-km">Filters</span></button>
+            <div class="ex-types" id="ex-types"></div>
           </div>
-          <div class="ex-body">
-            <div class="ex-range">
-              <div class="ex-range-top"><span>Distance</span><b id="ex-km">Any</b></div>
-              <input type="range" id="ex-range" min="1" max="11" step="1" value="11" aria-label="Maximum distance" />
-              <div class="ex-range-ticks"><span>0.5 km</span><span>5 km</span><span>Any</span></div>
+          <div class="ex-panel hidden" id="ex-panel">
+            <div class="ex-range-top"><span>Distance</span><b id="ex-km-label">Any</b></div>
+            <input type="range" id="ex-range" min="1" max="11" step="1" value="11" aria-label="Maximum distance" />
+            <div class="ex-range-ticks"><span>0.5 km</span><span>5 km</span><span>Any</span></div>
+            <div class="chips" id="ex-tiers"></div>
+            <div class="ex-panel-actions"><button class="btn small ghost" id="ex-reset">Reset</button><button class="btn small primary" id="ex-apply">Done</button></div>
+          </div>
+          <div class="ex-bottom">
+            <div class="ex-empty hidden" id="ex-empty"></div>
+            <div class="swipe" id="ex-cards"></div>
+            <div class="ex-actions">
+              <button class="ex-close" id="ex-close" aria-label="Close explore"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+              <button class="ex-go" id="ex-go">Take me there</button>
             </div>
-            <div class="ex-chips" id="ex-types"></div>
-            <div class="ex-chips" id="ex-tiers"></div>
-            <div id="ex-list" class="list"></div>
           </div>
         </div>
       </section>
@@ -70,32 +77,25 @@
       <!-- Quests -->
       <section class="screen" id="screen-quests">
         <div class="screen-scroll">
-          <h1>Quests</h1>
+          <div class="screen-head"><h1>Quests</h1><span id="quest-left"></span></div>
           <div class="tabs" id="quest-tabs">
             <button data-tab="daily" class="active">Daily</button>
             <button data-tab="weekly">Weekly</button>
             <button data-tab="global">Anywhere</button>
           </div>
-          <div id="quest-list" class="list"></div>
+          <p class="quest-note" id="quest-note"></p>
+          <div id="quest-list" class="tickets"></div>
         </div>
       </section>
 
       <!-- Cards -->
       <section class="screen" id="screen-cards">
-        <div class="screen-scroll">
-          <h1>Collection <span class="muted" id="cards-count"></span></h1>
-          <div class="chips" id="rarity-filter"></div>
-          <div id="card-grid" class="card-grid"></div>
-        </div>
+        <div class="screen-scroll" id="cards-content"></div>
       </section>
 
-      <!-- Feed -->
+      <!-- Journal -->
       <section class="screen" id="screen-feed">
-        <div class="screen-scroll">
-          <h1>Journal</h1>
-          <p class="muted small">Everything you've done, newest first. Friends, parties and leaderboards arrive once accounts are added.</p>
-          <div id="feed-list" class="list"></div>
-        </div>
+        <div class="screen-scroll" id="feed-content"></div>
       </section>
 
       <!-- Profile -->
@@ -116,9 +116,9 @@
   <!-- Camera overlay -->
   <div id="camera" class="overlay hidden" aria-modal="true" role="dialog">
     <div class="cam-top">
-      <button id="cam-close" class="cam-btn" aria-label="Close camera">✕</button>
+      <button id="cam-close" class="cam-btn" aria-label="Close camera"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div class="cam-title" id="cam-title">Quest</div>
-      <button id="cam-flip" class="cam-btn" aria-label="Flip camera">⟲</button>
+      <button id="cam-flip" class="cam-btn" aria-label="Flip camera"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 13.7-4.7L20 8.5M20 4v4.5h-4.5M20 13a8 8 0 0 1-13.7 4.7L4 15.5M4 20v-4.5h4.5"/></svg></button>
     </div>
     <video id="cam-video" playsinline autoplay muted></video>
     <canvas id="cam-canvas" class="hidden"></canvas>
@@ -130,7 +130,7 @@
       </div>
       <div id="cam-confirm-row" class="cam-row hidden">
         <button id="cam-retake" class="btn ghost">Retake</button>
-        <button id="cam-use" class="btn primary">Submit proof</button>
+        <button id="cam-use" class="btn primary">Use photo</button>
       </div>
     </div>
     <input id="cam-file" type="file" accept="image/*" capture="environment" class="hidden" />
@@ -143,7 +143,6 @@
 
   <div id="toasts"></div>
 
-  <script src="vendor/maplibre/maplibre-gl.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

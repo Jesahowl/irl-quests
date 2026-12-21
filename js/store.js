@@ -64,7 +64,7 @@ function db() {
   return dbPromise;
 }
 
-export async function putPhoto(key, blob) {
+const write = async (key, blob) => {
   const d = await db();
   return new Promise((res, rej) => {
     const tx = d.transaction('photos', 'readwrite');
@@ -72,20 +72,44 @@ export async function putPhoto(key, blob) {
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
   });
-}
-
-const urlCache = new Map();
-export async function getPhotoURL(key) {
-  if (!key) return null;
-  if (urlCache.has(key)) return urlCache.get(key);
+};
+const read = async (key) => {
   const d = await db();
-  const blob = await new Promise((res, rej) => {
+  return new Promise((res, rej) => {
     const req = d.transaction('photos').objectStore('photos').get(key);
     req.onsuccess = () => res(req.result);
     req.onerror = () => rej(req.error);
   });
-  if (!blob) return null;
-  const url = URL.createObjectURL(blob);
-  urlCache.set(key, url);
-  return url;
+};
+export const putPhoto = write;
+
+// Small copy for the card lists, made the first time it's needed. Full photos are only for single big cards.
+const THUMB_W = 480;
+async function thumbOf(key) {
+  const saved = await read(key + '_small');
+  if (saved) return saved;
+  const full = await read(key);
+  if (!full) return null;
+  try {
+    const bmp = await createImageBitmap(full);
+    const scale = Math.min(1, THUMB_W / bmp.width);
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const small = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.8));
+    if (!small) return full;
+    await write(key + '_small', small);
+    return small;
+  } catch { return full; }
+}
+
+const urlCache = new Map();
+export async function getPhotoURL(key, small = false) {
+  const id = small ? key + '_small' : key;
+  if (!urlCache.has(id)) {
+    const blob = small ? await thumbOf(key) : await read(key);
+    if (!blob) return null;
+    urlCache.set(id, URL.createObjectURL(blob));
+  }
+  return urlCache.get(id);
 }
