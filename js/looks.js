@@ -1,0 +1,92 @@
+// Shared looks: stickers, trading cards, tickets and the swipe row used across the screens.
+import { CATS } from './quests.js';
+import { esc } from './util.js';
+
+// ---------- Stickers ----------
+// Place and category stickers a quest can use (each also has a map pin in icons/pins).
+export const PLACE_STICKERS = {
+  explore: 'Explore', nature: 'Nature', local: 'Local', mystery: 'Mystery', deed: 'Good deed', weekly: 'Weekly',
+  beach: 'Beach', playground: 'Playground', skate: 'Skate park', museum: 'Museum', food: 'Food', cinema: 'Cinema',
+  arcade: 'Arcade', bowling: 'Bowling', sport: 'Sport', dogs: 'Dog park', zoo: 'Zoo', bookbox: 'Street library',
+  art: 'Art', history: 'History', view: 'View', library: 'Library',
+};
+// A quest can name its sticker in q.pin; otherwise its category decides.
+export const placeSticker = (q) => (q.cat === 'photo' ? 'camera' : [q.pin, q.cat].find((n) => Object.hasOwn(PLACE_STICKERS, n)) || 'explore');
+export const questSticker = (q) => (q.tier === 'weekly' ? 'weekly' : placeSticker(q));
+
+// Names starting with "tab-" reuse a tab bar icon.
+export const stickerSrc = (name) => (name.startsWith('tab-') ? `./icons/tabs/${name.slice(4)}.svg` : `./icons/stickers/${name}.svg`);
+export const sticker = (name, cls = '') => `<img class="stk ${cls}" src="${stickerSrc(name)}" alt="" draggable="false">`;
+
+// ---------- Line icons ----------
+const ICONS = {
+  camera: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  directions: '<path d="M20 4L4 11l7 2 2 7z" fill="currentColor"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
+  prev: '<path d="M15 5l-7 7 7 7"/>',
+};
+export const icon = (name) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+// ---------- Colours ----------
+// An element with class "hue" gets its tints from --c. Quests use their category's colour, cards their rarity's.
+export const catHue = (cat) => `--c:${(CATS[cat] || CATS.explore).deep}`;
+
+// ---------- Trading card ----------
+// Sizes scale with the card's width, so the same markup works from 80px to full screen.
+export function tradingCard({ name, title, hue = '', style = '', tag = '', foot = '', photoKey = null, cls = '', attrs = '', el = 'button' }) {
+  const art = photoKey
+    ? `<div class="tc-art tc-photo" data-photo="${esc(photoKey)}"></div>${sticker(name, 'tc-corner')}`
+    : `<div class="tc-art">${sticker(name)}</div>`;
+  return `<${el} class="tc hue ${hue} ${cls}" style="${style}" ${attrs}><div class="tc-box"><div class="tc-frame">
+    <div class="tc-pic">${art}${tag ? `<span class="tc-tag">${esc(tag)}</span>` : ''}</div>
+    <div class="tc-title"><span>${esc(title)}</span></div>
+    ${foot ? `<div class="tc-foot">${foot}</div>` : ''}
+  </div></div></${el}>`;
+}
+
+// ---------- Ticket ----------
+export function ticket({ name, title, sub, xp, cat, done = false, attrs = '' }) {
+  return `<button class="tick hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}><div class="tick-in">
+    <div class="tick-main">${sticker(name)}<div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
+    <div class="tick-stub">${done ? '<span class="stamp">Done</span>' : `<b>${xp}</b><span>XP</span>`}</div>
+  </div></button>`;
+}
+
+// ---------- Swipe row ----------
+// Cards snap to the centre; the ones beside it tilt away. onCenter runs when a different card reaches the middle.
+export function swipeRow(row, { tilt = 4, onCenter } = {}) {
+  let frame = 0;
+  let current = -1;
+  const middleOf = (c) => c.offsetLeft + c.offsetWidth / 2;
+  const layout = () => {
+    frame = 0;
+    const cards = [...row.children];
+    if (!cards.length || !row.clientWidth) return;
+    const mid = row.scrollLeft + row.clientWidth / 2;
+    const offs = cards.map((c) => (middleOf(c) - mid) / c.offsetWidth);
+    let best = 0;
+    offs.forEach((o, i) => { if (Math.abs(o) < Math.abs(offs[best])) best = i; });
+    cards.forEach((c, i) => {
+      if (Math.abs(offs[i]) > 2.5) return; // off screen
+      const k = Math.max(-1, Math.min(1, offs[i]));
+      c.style.transform = `translateY(${Math.abs(k) * 6}%) rotate(${k * tilt}deg) scale(${1 - Math.abs(k) * 0.16})`;
+    });
+    if (best !== current) {
+      current = best;
+      cards.forEach((c, i) => c.classList.toggle('center', i === best));
+      onCenter?.(best);
+    }
+  };
+  row.onscroll = () => { frame ||= requestAnimationFrame(layout); };
+  return {
+    refresh() { current = -1; layout(); },
+    go(i, smooth = true) {
+      const c = row.children[i];
+      if (c) row.scrollTo({ left: middleOf(c) - row.clientWidth / 2, behavior: smooth ? 'smooth' : 'instant' });
+    },
+    get index() { return current; },
+  };
+}

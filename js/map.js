@@ -1,18 +1,10 @@
 // Map view: MapLibre GL with OpenFreeMap vector tiles (clean, Apple Maps-like),
 // falling back to CARTO Voyager raster tiles if the vector style can't load.
 
-// 3D stickers, one per quest type. icons/pins has the map versions, whose artwork touches the
-// ground at y = 67 of 72; icons/stickers has the same art without a tip, for pop-ups.
-const STICKERS = {
-  explore: 'Explore', nature: 'Nature', local: 'Local', mystery: 'Mystery', deed: 'Good deed', weekly: 'Weekly',
-  beach: 'Beach', playground: 'Playground', skate: 'Skate park', museum: 'Museum', food: 'Food', cinema: 'Cinema',
-  arcade: 'Arcade', bowling: 'Bowling', sport: 'Sport', dogs: 'Dog park', zoo: 'Zoo', bookbox: 'Street library',
-  art: 'Art', history: 'History', view: 'View', library: 'Library',
-};
-// A quest can name its sticker in q.pin; otherwise its category decides.
-const stickerName = (q) => (q.tier === 'weekly' ? 'weekly' : [q.pin, q.cat].find((n) => Object.hasOwn(STICKERS, n)) || 'explore');
+import { PLACE_STICKERS, questSticker } from './looks.js';
+
+// icons/pins has the map versions of the place stickers, whose artwork touches the ground at y = 67 of 72.
 const pinSrc = (name) => `./icons/pins/${name}.svg`;
-export const stickerSrc = (q) => `./icons/stickers/${stickerName(q)}.svg`;
 
 const VECTOR_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const RASTER_STYLE = {
@@ -34,8 +26,18 @@ let questMarkers = new Map();
 let following = true;
 let onMapTap = null;
 
-export function initMap(container, center, { onTap } = {}) {
+// The map library is most of the download, so the rest of the game starts without waiting for it.
+const load = (tag, props) => new Promise((resolve, reject) => {
+  document.head.append(Object.assign(document.createElement(tag), props, { onload: resolve, onerror: reject }));
+});
+const loadLibrary = () => Promise.all([
+  load('link', { rel: 'stylesheet', href: 'vendor/maplibre/maplibre-gl.css' }),
+  load('script', { src: 'vendor/maplibre/maplibre-gl.js' }),
+]);
+
+export async function initMap(container, center, { onTap } = {}) {
   onMapTap = onTap;
+  await loadLibrary();
   map = new maplibregl.Map({
     container,
     style: VECTOR_STYLE,
@@ -44,6 +46,8 @@ export function initMap(container, center, { onTap } = {}) {
     pitch: 35,
     attributionControl: { compact: true },
     dragRotate: true,
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x screens draw over twice the pixels for little visible gain
+    refreshExpiredTiles: false,
   });
   let fellBack = false;
   map.on('error', (e) => {
@@ -93,7 +97,9 @@ function hideBusStops() {
 export function setMe(pos) {
   if (!map || !pos) return;
   meMarker.setLngLat([pos.lng, pos.lat]);
-  if (following) map.easeTo({ center: [pos.lng, pos.lat], duration: 600 });
+  const c = map.getCenter();
+  const off = Math.hypot(c.lat - pos.lat, c.lng - pos.lng) > 0.00002; // about 2 m, so GPS jitter doesn't keep the map redrawing
+  if (following && off) map.easeTo({ center: [pos.lng, pos.lat], duration: 600 });
 }
 
 export function recenter(pos) {
@@ -106,6 +112,14 @@ export function flyTo(p) {
   if (map) map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 });
 }
 
+// Put a quest in the middle of the uncovered part of the map (dy = how far that is from the map's centre).
+export function focusQuest(q, dy = 0) {
+  for (const [id, m] of questMarkers) m.getElement().classList.toggle('focus', id === q?.id);
+  if (!map || q?.lat == null) return;
+  following = false;
+  map.easeTo({ center: [q.lng, q.lat], zoom: Math.max(map.getZoom(), 15), offset: [0, dy], duration: 500 });
+}
+
 export function setQuests(quests, completed, onSelect) {
   if (!map) return;
   const keep = new Set();
@@ -115,15 +129,15 @@ export function setQuests(quests, completed, onSelect) {
     const done = !!completed[q.id];
     let m = questMarkers.get(q.id);
     if (!m) {
-      const type = stickerName(q);
+      const type = questSticker(q);
       const el = document.createElement('div');
-      el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${STICKERS[type]} quest" draggable="false">`;
+      el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${PLACE_STICKERS[type]} quest" draggable="false">`;
       el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect(q); });
       m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([q.lng, q.lat]).addTo(map);
       questMarkers.set(q.id, m);
     }
     const img = m.getElement().firstElementChild;
-    const src = pinSrc(done ? 'done' : stickerName(q));
+    const src = pinSrc(done ? 'done' : questSticker(q));
     if (img.getAttribute('src') !== src) img.src = src;
     img.classList.toggle('done', done);
   }

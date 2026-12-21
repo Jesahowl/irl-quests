@@ -11,10 +11,11 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
   - **Daily** (7 map quests), **Weekly** (3 bigger quests, better card odds), **Anywhere** (photo challenges + a good deed).
 - **Location is the proof**: map quests complete only when you check in within 60 m of the pin.
 - **Photos are optional bonuses**: check in with a photo from the in-app live camera for +50% XP (+25% from the camera roll) and better card odds. Photos are stamped with the quest, time and GPS. Cards without a photo get category art.
-- **Rarity cards**: Common → Uncommon → Rare → Epic → Legendary, with your photo, place and date. Collection with rarity filters.
+- **Explore**: tap the button on the map to swipe through quest cards. The map follows each card. Filter by type, distance, and daily, weekly, anywhere or not done.
+- **Rarity cards**: Common → Uncommon → Rare → Epic → Legendary, with your photo, place and date. They come out of a card pack when you finish a quest, and your best ones sit in a swipeable showcase with rarity filters.
 - **XP and levels**, **gear** unlocked by level (equip it on your avatar), **skill paths** (Explorer, Photographer, Socialite).
 - **Walking XP and item drops** every 400 m (XP Potion, Lucky Charm, Golden Compass, Shooting Star). Vehicle-speed movement doesn't count.
-- **Achievements**, **day streaks**, a **journal** feed and a **yearly recap**.
+- **Achievements**, **day streaks**, a **journal** calendar with a sticker for each day's best card, and a **yearly recap**.
 - **Test mode** (Me › Settings): tap the map to move, so you can try everything from the couch.
 
 Progress and photos are saved on the device only (localStorage + IndexedDB). Parties, leaderboards, a shared feed and trading need accounts and a server, and are listed as "Coming next" in the app.
@@ -29,4 +30,6 @@ No build step. Serve the folder and open it:
 ```
 python3 -m http.server 8000
 ```
-Code lives in `js/` (`main.js` UI and game flow, `quests.js` quest generation, `progress.js` levels/gear/skills/rarity/achievements, `camera.js`, `map.js`, `store.js`).
+Code lives in `js/` (`main.js` UI and game flow, `quests.js` quest generation, `progress.js` levels/gear/skills/rarity/achievements, `looks.js` the shared stickers, trading cards, tickets and swipe row, `camera.js`, `map.js`, `store.js`).
+
+For each release, bump `VERSION` in `sw.js` and `APP_BUILD` in `js/main.js`. Phones open the saved copy straight away, and a new `VERSION` makes them switch to the update at once. Add any new icon to the lists in `sw.js`.
