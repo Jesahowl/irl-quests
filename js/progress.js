@@ -14,7 +14,7 @@ export function levelInfo(xp) {
 // ---------- Skills ----------
 export const SKILLS = {
   explorer: { name: 'Explorer', icon: '🥾', desc: '+15% walking XP and +10% item drop chance per point.' },
-  photographer: { name: 'Photographer', icon: '📷', desc: 'Better card rarity odds per point.' },
+  photographer: { name: 'Photographer', icon: '📷', desc: 'Better card odds per point when you add a photo.' },
   socialite: { name: 'Socialite', icon: '🤝', desc: '+15% XP from Local and Good-deed quests per point.' },
 };
 export const SKILL_MAX = 5;
@@ -29,12 +29,12 @@ export const GEAR = [
   { id: 'cap', name: 'Trail Cap', icon: '🧢', slot: 'head', level: 2, bonus: '+5% XP' },
   { id: 'pack', name: 'Day Pack', icon: '🎒', slot: 'back', level: 3, bonus: '+1 item from drops' },
   { id: 'boots', name: 'Wander Boots', icon: '🥾', slot: 'feet', level: 4, bonus: '+10% walking XP' },
-  { id: 'lens', name: 'Prism Lens', icon: '🔭', slot: 'hand', level: 5, bonus: 'Better card odds' },
+  { id: 'lens', name: 'Prism Lens', icon: '🔭', slot: 'hand', level: 5, bonus: 'Better card odds with photos' },
   { id: 'crown', name: 'Leaf Crown', icon: '🌿', slot: 'head', level: 7, bonus: '+10% Nature XP' },
   { id: 'map', name: 'Old Map', icon: '🗺️', slot: 'hand', level: 8, bonus: '+10% Mystery XP' },
   { id: 'cape', name: 'Explorer’s Cape', icon: '🧣', slot: 'back', level: 10, bonus: '+10% XP' },
   { id: 'tophat', name: 'Top Hat', icon: '🎩', slot: 'head', level: 12, bonus: '+15% Local XP' },
-  { id: 'camera', name: 'Golden Camera', icon: '📸', slot: 'hand', level: 15, bonus: 'Much better card odds' },
+  { id: 'camera', name: 'Golden Camera', icon: '📸', slot: 'hand', level: 15, bonus: 'Much better card odds with photos' },
 ];
 export function equippedGear(state) {
   return Object.values(state.equipped).map((id) => GEAR.find((g) => g.id === id)).filter(Boolean);
@@ -85,10 +85,10 @@ export const RARITIES = [
   { id: 'epic', name: 'Epic', weight: 4, xp: 60 },
   { id: 'legendary', name: 'Legendary', weight: 1, xp: 150 },
 ];
-export function rollRarity(state, quest, { minRare = false } = {}) {
-  let luck = state.skillsSpent.photographer * 0.12;
-  if (hasGear(state, 'lens')) luck += 0.15;
-  if (hasGear(state, 'camera')) luck += 0.35;
+export function rollRarity(state, quest, { minRare = false, photo = false } = {}) {
+  let luck = photo ? 0.4 + state.skillsSpent.photographer * 0.12 : 0;
+  if (photo && hasGear(state, 'lens')) luck += 0.15;
+  if (photo && hasGear(state, 'camera')) luck += 0.35;
   if (quest.tier === 'weekly') luck += 0.6;
   if (quest.cat === 'mystery') luck += 0.2;
   // Luck shifts weight from common toward the rarer tiers.

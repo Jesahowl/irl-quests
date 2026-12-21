@@ -253,11 +253,12 @@ function renderSheet() {
     </div>
     <div class="sheet-meta">${questMetaTags(q)}</div>
     ${done ? `<button class="btn ghost block" data-view>View your card</button>`
-      : ok ? `<button class="btn primary block" data-go>📸 Take proof photo</button>`
+      : ok ? checkInButtons()
       : `<button class="btn ghost block" data-dir>Get within ${COMPLETE_RADIUS_M} m to complete · Directions</button>`}
   `;
   sheet.querySelector('.sheet-close').onclick = closeSheet;
-  sheet.querySelector('[data-go]')?.addEventListener('click', () => completeQuest(q));
+  sheet.querySelector('[data-go]')?.addEventListener('click', () => completeQuest(q, false));
+  sheet.querySelector('[data-go-photo]')?.addEventListener('click', () => completeQuest(q, true));
   sheet.querySelector('[data-dir]')?.addEventListener('click', () => {
     window.open(`https://maps.apple.com/?daddr=${q.lat},${q.lng}&dirflg=w`, '_blank');
   });
@@ -268,34 +269,48 @@ function renderSheet() {
 }
 
 // =============== Completing a quest ===============
-async function completeQuest(q) {
+// Being at the pin is the proof. A photo is optional and earns bonuses.
+const PHOTO_BONUS = { live: 0.5, device: 0.25 };
+function checkInButtons() {
+  return `<div class="modal-actions" style="margin-top:0">
+    <button class="btn primary block" data-go>✓ Check in</button>
+    <button class="btn ghost block" data-go-photo>📸 Check in + photo · +50% XP</button>
+  </div>`;
+}
+
+async function completeQuest(q, withPhoto) {
   if (state.completed[q.id]) return;
   if (!inRange(q)) { toast(`Get within ${COMPLETE_RADIUS_M} m of the pin first.`); return; }
-  const shot = await openCamera({
-    title: q.title,
-    hint: q.lat != null ? 'Photograph the place or what you found there.' : q.desc,
-    getPos,
-  });
-  if (!shot) return;
+  let shot = null;
+  if (withPhoto) {
+    shot = await openCamera({
+      title: q.title,
+      hint: q.lat != null ? 'Photograph the place or what you found there.' : q.desc,
+      getPos,
+    });
+    if (!shot) return; // cancelled: nothing happens, they can still check in without a photo
+    if (Date.now() - shot.ts > 3 * 60 * 1000) { toast('That photo is too old. Take a fresh one.'); return; }
+  }
+  // Location check at the moment of completion (or of the photo).
+  const at = shot?.pos || pos;
+  if (q.lat != null && !inRange(q, at)) { toast('You need to be at the quest location.'); return; }
 
-  // Proof checks: photo taken just now, and (for map quests) at the location.
-  if (Date.now() - shot.ts > 3 * 60 * 1000) { toast('That photo is too old. Take a fresh one.'); return; }
-  if (q.lat != null && !inRange(q, shot.pos)) { toast('Your photo wasn’t taken at the quest location.'); return; }
-
-  const photoKey = 'p_' + uid();
-  await putPhoto(photoKey, shot.blob);
+  let photoKey = null;
+  const photo = shot ? (shot.live ? 'live' : 'device') : null;
+  if (shot) { photoKey = 'p_' + uid(); await putPhoto(photoKey, shot.blob); }
 
   const minRare = (state.luckyCharm || 0) > 0;
   if (minRare) state.luckyCharm--;
-  const rarity = rollRarity(state, q, { minRare });
+  const rarity = rollRarity(state, q, { minRare, photo: !!photo });
   let xp = questXP(state, q) + rarityOf(rarity).xp;
+  if (photo) xp = Math.round(xp * (1 + PHOTO_BONUS[photo]));
   if (state.compassActive) { xp *= 2; state.compassActive = false; }
-  if (!shot.live) xp = Math.round(xp * 0.8);
 
+  const ts = shot?.ts || Date.now();
   const card = {
     id: uid(), questId: q.id, title: q.title, cat: q.cat, tier: q.tier, rarity,
-    place: q.place, lat: shot.pos?.lat ?? q.lat ?? null, lng: shot.pos?.lng ?? q.lng ?? null,
-    ts: shot.ts, photoKey, live: shot.live, xp,
+    place: q.place, lat: at?.lat ?? q.lat ?? null, lng: at?.lng ?? q.lng ?? null,
+    ts, photoKey, photo, live: photo === 'live', xp, located: q.lat != null,
   };
   state.cards.unshift(card);
   state.completed[q.id] = Date.now();
@@ -319,7 +334,8 @@ function cardHTML(c, extraClass = '') {
   return `
     <button class="qcard r-${c.rarity} ${extraClass}" data-card="${c.id}">
       <div class="qcard-inner">
-        <div class="qcard-img" data-photo="${c.photoKey}"></div>
+        ${c.photoKey ? `<div class="qcard-img" data-photo="${c.photoKey}"></div>`
+          : `<div class="qcard-img qcard-art" style="--cc:${catColor(c.cat)}"><span>${c.tier === 'weekly' ? '⭐' : catIcon(c.cat)}</span></div>`}
         <div class="qcard-info">
           <div class="qcard-title">${esc(c.title)}</div>
           <div class="qcard-sub">${new Date(c.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}${c.place ? ' · ' + esc(c.place) : ''}</div>
@@ -337,6 +353,12 @@ async function hydratePhotos(root) {
   }
 }
 
+function photoTag(c) {
+  if (c.photo === 'live' || (c.photo === undefined && c.live)) return '<span class="tag xp">📸 Photo bonus +50%</span>';
+  if (c.photo === 'device' || (c.photo === undefined && c.photoKey)) return '<span class="tag xp">📸 Photo bonus +25%</span>';
+  return '';
+}
+
 function revealCard(card) {
   const r = rarityOf(card.rarity);
   return showModal(`
@@ -346,8 +368,8 @@ function revealCard(card) {
       <h2 style="margin:0">${esc(card.title)}</h2>
       <div class="reward-line">
         <span class="tag xp">+${card.xp} XP</span>
-        ${card.live ? '<span class="tag dist-ok">✓ Live photo</span>' : '<span class="tag dist-far">Device photo (−20% XP)</span>'}
-        ${card.lat != null ? '<span class="tag">📍 Location stamped</span>' : ''}
+        ${photoTag(card)}
+        ${card.located ? '<span class="tag dist-ok">📍 Checked in on location</span>' : ''}
       </div>
       <div class="modal-actions"><button class="btn primary block" data-close>Add to collection</button></div>
     </div>`, (root) => hydratePhotos(root));
@@ -362,7 +384,7 @@ function showCard(c) {
       <h2 style="margin:0 0 4px">${esc(c.title)}</h2>
       <div class="muted small">${new Date(c.ts).toLocaleString()}</div>
       ${c.lat != null ? `<div class="muted small">📍 ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}</div>` : ''}
-      <div class="reward-line"><span class="tag xp">+${c.xp} XP</span>${c.live ? '<span class="tag dist-ok">✓ Live photo</span>' : ''}</div>
+      <div class="reward-line"><span class="tag xp">+${c.xp} XP</span>${photoTag(c)}</div>
       <div class="modal-actions">
         ${c.lat != null ? '<button class="btn ghost block" data-where>Show on map</button>' : ''}
         <button class="btn primary block" data-close>Done</button>
@@ -437,10 +459,12 @@ function openAnywhere(q) {
     </div>
     <div class="sheet-meta">${questMetaTags(q)}</div>
     <div class="modal-actions">
-      ${done ? '<button class="btn ghost block" data-view>View your card</button>' : '<button class="btn primary block" data-go>📸 Take proof photo</button>'}
+      ${done ? '<button class="btn ghost block" data-view>View your card</button>'
+        : '<button class="btn primary block" data-go>✓ Mark done</button><button class="btn ghost block" data-go-photo>📸 Done + photo · +50% XP</button>'}
       <button class="btn ghost block" data-close>Close</button>
     </div>`, (root, close) => {
-    root.querySelector('[data-go]')?.addEventListener('click', () => { close(); completeQuest(q); });
+    root.querySelector('[data-go]')?.addEventListener('click', () => { close(); completeQuest(q, false); });
+    root.querySelector('[data-go-photo]')?.addEventListener('click', () => { close(); completeQuest(q, true); });
     root.querySelector('[data-view]')?.addEventListener('click', () => {
       close();
       const c = state.cards.find((c) => c.questId === q.id);
