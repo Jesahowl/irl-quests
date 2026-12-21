@@ -2,16 +2,17 @@
 // with "mystery spot" pins as a fallback, plus anywhere-quests.
 import { seeded, pick, shuffle, offset, haversine, dayKey, weekKey } from './util.js';
 
+// color is for tints and icons; deep is dark enough to carry white text (quest pop-up).
 export const CATS = {
-  explore: { label: 'Explore', icon: '🧭', color: '#2f7cf6' },
-  nature: { label: 'Nature', icon: '🌿', color: '#30b158' },
-  local: { label: 'Local', icon: '☕', color: '#e8890c' },
-  fun: { label: 'Fun', icon: '🎳', color: '#ff375f' },
-  sport: { label: 'Sport', icon: '⚽', color: '#0a9396' },
-  animal: { label: 'Animals', icon: '🐾', color: '#a0522d' },
-  mystery: { label: 'Mystery', icon: '❓', color: '#a23cf0' },
-  deed: { label: 'Good deed', icon: '💛', color: '#e5484d' },
-  photo: { label: 'Photo', icon: '📸', color: '#5b4cf5' },
+  explore: { label: 'Explore', icon: '🧭', color: '#2f7cf6', deep: '#1f5fd0' },
+  nature: { label: 'Nature', icon: '🌿', color: '#30b158', deep: '#1c7a3e' },
+  local: { label: 'Local', icon: '☕', color: '#e8890c', deep: '#a14f00' },
+  fun: { label: 'Fun', icon: '🎳', color: '#ff375f', deep: '#c81e4a' },
+  sport: { label: 'Sport', icon: '⚽', color: '#0a9396', deep: '#0a6f73' },
+  animal: { label: 'Animals', icon: '🐾', color: '#a0522d', deep: '#8a4518' },
+  mystery: { label: 'Mystery', icon: '❓', color: '#a23cf0', deep: '#6d28c9' },
+  deed: { label: 'Good deed', icon: '💛', color: '#e5484d', deep: '#c12f38' },
+  photo: { label: 'Photo', icon: '📸', color: '#5b4cf5', deep: '#4a3be0' },
 };
 
 export const COMPLETE_RADIUS_M = 60; // how close you need to be to a pin

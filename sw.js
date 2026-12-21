@@ -1,5 +1,5 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
-const VERSION = 'irlq-v6';
+const VERSION = 'irlq-v7';
 const STICKERS = [
   'explore', 'nature', 'local', 'mystery', 'deed', 'weekly', 'done', 'beach', 'playground', 'skate', 'museum', 'food',
   'cinema', 'arcade', 'bowling', 'sport', 'dogs', 'zoo', 'bookbox', 'art', 'history', 'view', 'library',
