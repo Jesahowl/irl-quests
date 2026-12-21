@@ -1,5 +1,5 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
-const VERSION = 'irlq-v4';
+const VERSION = 'irlq-v5';
 const STICKERS = [
   'explore', 'nature', 'local', 'mystery', 'deed', 'weekly', 'done', 'beach', 'playground', 'skate', 'museum', 'food',
   'cinema', 'arcade', 'bowling', 'sport', 'dogs', 'zoo', 'bookbox', 'art', 'history', 'view', 'library',
@@ -22,7 +22,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (url.origin === location.origin) {
     // Network first for our own files (so updates show up), cache as fallback.
-    e.respondWith(fetch(e.request).then((res) => {
+    // no-cache makes the browser check with GitHub Pages instead of reusing its 10-minute HTTP cache.
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone();
       caches.open(VERSION).then((c) => c.put(e.request, copy));
       return res;

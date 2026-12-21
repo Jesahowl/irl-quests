@@ -8,6 +8,7 @@ import {
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
+const APP_BUILD = '2026-12-21.3'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 let pos = null; // current position {lat,lng,acc,ts}
@@ -242,6 +243,7 @@ function passesFilters(q) {
 }
 
 function renderExplore() {
+  if (!$('#explore')) return;
   const f = filters();
   const all = allQuests(state);
   const shown = all.filter(passesFilters);
@@ -308,6 +310,7 @@ function renderExplore() {
 
 function setExploreSnap(snap) {
   const el = $('#explore');
+  if (!el) return;
   el.dataset.snap = snap;
   const H = el.clientHeight;
   const peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ex-peek')) || 128;
@@ -319,6 +322,7 @@ function setExploreSnap(snap) {
 
 function bindExplore() {
   const el = $('#explore');
+  if (!el) return; // page HTML from an older version; the next reload fixes it
   const grab = $('.ex-grab', el);
   let startY = 0, startT = 0, lastY = 0, lastT = 0, vel = 0, dragging = false, moved = 0;
   const currentY = () => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
@@ -366,7 +370,7 @@ function bindExplore() {
 
 function selectQuest(id) {
   selectedQuestId = id;
-  $('#explore').classList.add('away');
+  $('#explore')?.classList.add('away');
   setExploreSnap('peek');
   renderSheet();
 }
@@ -374,7 +378,7 @@ function selectQuest(id) {
 function closeSheet() {
   selectedQuestId = null;
   $('#map-sheet').classList.add('hidden');
-  $('#explore').classList.remove('away');
+  $('#explore')?.classList.remove('away');
 }
 
 function distanceTo(q) { return pos && q.lat != null ? haversine(pos, q) : null; }
@@ -752,7 +756,7 @@ function renderMe() {
       <div class="row"><div class="row-main"><div class="row-title">Reset game</div><div class="row-sub">Deletes all progress and photos on this phone</div></div>
         <button class="btn small ghost" style="color:var(--bad)" data-reset>Reset</button></div>
     </div>
-    <p class="section-note" style="margin-top:14px">IRL Quests prototype · progress is saved on this device only.</p>
+    <p class="section-note" style="margin-top:14px">IRL Quests prototype · build ${APP_BUILD} · progress is saved on this device only.</p>
   `;
   const root = $('#me-content');
   $$('[data-skill]', root).forEach((b) => (b.onclick = () => {
@@ -873,7 +877,18 @@ function boot() {
   if (!state.player) onboarding();
   else { renderHUD(); startGeolocation(); }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW failed', e));
+    // When a new version installs, reload once so the whole app switches over together.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update();
+        document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update());
+      })
+      .catch((e) => console.warn('SW failed', e));
   }
 }
 
