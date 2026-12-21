@@ -8,7 +8,7 @@ import {
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-21.3'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-21.4'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 let pos = null; // current position {lat,lng,acc,ts}
@@ -252,6 +252,7 @@ function renderExplore() {
   $('#ex-sub').textContent = all.length
     ? `${open} quest${open === 1 ? '' : 's'} to do${km != null ? ` within ${km} km` : ''}${f.types.length ? ` · ${f.types.length} type${f.types.length > 1 ? 's' : ''}` : ''}`
     : (pos ? 'Finding quests near you…' : 'Waiting for your location…');
+  $('#btn-explore-count').textContent = open || '';
   $('#ex-reset').style.visibility = f.types.length || f.tiers.length || f.km !== KM_ANY ? 'visible' : 'hidden';
   $('#ex-range').value = f.km;
   $('#ex-km').textContent = km == null ? 'Any' : `${km} km`;
@@ -313,11 +314,13 @@ function setExploreSnap(snap) {
   if (!el) return;
   el.dataset.snap = snap;
   const H = el.clientHeight;
-  const peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ex-peek')) || 128;
-  const y = snap === 'full' ? 0 : snap === 'half' ? Math.round(H * 0.45) : H - peek;
+  // closed = fully hidden; the Explore button on the map opens it.
+  const y = snap === 'full' ? 0 : snap === 'half' ? Math.round(H * 0.45) : H + 40;
   el.style.setProperty('--ex-y', y + 'px');
-  $('#btn-recenter').style.opacity = snap === 'peek' ? 1 : 0;
-  if (snap === 'peek') $('.ex-body', el).scrollTop = 0;
+  const closed = snap === 'closed';
+  $('#btn-recenter').style.opacity = closed ? 1 : 0;
+  $('#btn-explore').classList.toggle('hide', !closed);
+  if (closed) $('.ex-body', el).scrollTop = 0;
 }
 
 function bindExplore() {
@@ -347,31 +350,32 @@ function bindExplore() {
     dragging = false;
     el.classList.remove('dragging');
     const snap = el.dataset.snap;
-    if (moved < 6) { setExploreSnap(snap === 'peek' ? 'half' : 'peek'); return; } // tap toggles
+    if (moved < 6) { setExploreSnap(snap === 'half' ? 'full' : 'half'); return; } // tap toggles size
     const H = el.clientHeight;
     const y = currentY();
-    const order = ['full', 'half', 'peek'];
+    const order = ['full', 'half', 'closed'];
     let target;
     if (vel > 0.5) target = order[Math.min(2, order.indexOf(snap) + 1)];
     else if (vel < -0.5) target = order[Math.max(0, order.indexOf(snap) - 1)];
-    else target = y < H * 0.22 ? 'full' : y < H * 0.7 ? 'half' : 'peek';
+    else target = y < H * 0.22 ? 'full' : y < H * 0.72 ? 'half' : 'closed';
     setExploreSnap(target);
   };
   grab.addEventListener('pointerup', end);
   grab.addEventListener('pointercancel', end);
-  // Tapping the peeking sheet's body opens it too.
-  $('.ex-body', el).addEventListener('click', (e) => { if (el.dataset.snap === 'peek' && !e.target.closest('[data-exq]')) setExploreSnap('half'); }, true);
+  $('#btn-explore').onclick = () => setExploreSnap('half');
+  $('#ex-close').onclick = () => setExploreSnap('closed');
   $('#ex-range').addEventListener('input', (e) => { filters().km = +e.target.value; refreshQuests(); });
   $('#ex-range').addEventListener('change', () => save());
   $('#ex-reset').onclick = () => { state.settings.filters = { types: [], tiers: [], km: KM_ANY }; save(); refreshQuests(); };
   window.addEventListener('resize', () => setExploreSnap(el.dataset.snap));
-  setExploreSnap('peek');
+  setExploreSnap('closed');
 }
 
 function selectQuest(id) {
   selectedQuestId = id;
   $('#explore')?.classList.add('away');
-  setExploreSnap('peek');
+  setExploreSnap('closed');
+  $('#btn-explore').classList.add('hide');
   renderSheet();
 }
 
@@ -379,6 +383,7 @@ function closeSheet() {
   selectedQuestId = null;
   $('#map-sheet').classList.add('hidden');
   $('#explore')?.classList.remove('away');
+  if ($('#explore')?.dataset.snap === 'closed') $('#btn-explore')?.classList.remove('hide');
 }
 
 function distanceTo(q) { return pos && q.lat != null ? haversine(pos, q) : null; }

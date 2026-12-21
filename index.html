@@ -41,13 +41,17 @@
         <div id="map"></div>
         <div id="gps-status" class="gps-status">Finding you…</div>
         <button id="btn-recenter" class="fab fab-recenter" aria-label="Recenter">◎</button>
+        <button id="btn-explore" class="explore-btn" aria-label="Open explore"><span>🔎</span> Explore <b id="btn-explore-count"></b></button>
         <div id="map-sheet" class="map-sheet hidden"></div>
-        <div id="explore" class="explore" data-snap="peek">
+        <div id="explore" class="explore" data-snap="closed">
           <div class="ex-grab">
             <div class="ex-handle"></div>
             <div class="ex-head">
               <div><div class="ex-title">Explore</div><div class="ex-sub" id="ex-sub"></div></div>
-              <button class="ex-filter-btn" id="ex-reset">Reset</button>
+              <div class="ex-head-btns">
+                <button class="ex-filter-btn" id="ex-reset">Reset</button>
+                <button class="sheet-close" id="ex-close" aria-label="Close explore">✕</button>
+              </div>
             </div>
           </div>
           <div class="ex-body">
