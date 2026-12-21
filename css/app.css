@@ -142,9 +142,9 @@ h3 { font-size: 16px; margin: 0 0 4px; }
   border-top: 0.5px solid var(--line);
 }
 #tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--muted); }
-#tabbar button span { font-size: 22px; filter: grayscale(1) opacity(.6); transition: transform .15s; }
+#tabbar button img { width: 30px; height: 30px; filter: grayscale(1) opacity(.6); transition: transform .15s; }
 #tabbar button.active { color: var(--accent); }
-#tabbar button.active span { filter: none; transform: scale(1.08); }
+#tabbar button.active img { filter: none; transform: scale(1.08); }
 
 /* ---------- Lists ---------- */
 .tabs { display: flex; background: rgba(120,120,128,.12); border-radius: 11px; padding: 3px; margin-bottom: 14px; }
