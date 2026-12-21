@@ -1,10 +1,11 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
-const VERSION = 'irlq-v2';
+const VERSION = 'irlq-v3';
 const SHELL = [
   './', './index.html', './css/app.css', './manifest.webmanifest',
   './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/camera.js', './js/map.js',
   './vendor/maplibre/maplibre-gl.js', './vendor/maplibre/maplibre-gl.css',
   './icons/icon-192.png', './icons/apple-touch-icon.png',
+  './icons/pins/explore.svg', './icons/pins/nature.svg', './icons/pins/local.svg', './icons/pins/mystery.svg', './icons/pins/deed.svg', './icons/pins/weekly.svg', './icons/pins/done.svg',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
