@@ -9,7 +9,8 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 - **Quest map**: an Apple Maps-style light map (MapLibre + OpenFreeMap) with quest pins around you. No fog.
 - **Quests from real places**: nearby parks, cafés, bakeries, artworks, historic spots, viewpoints and libraries come from OpenStreetMap. If none are found, "mystery spot" pins fill in.
   - **Daily** (7 map quests), **Weekly** (3 bigger quests, better card odds), **Anywhere** (photo challenges + a good deed).
-- **Photo proof**: an in-app live camera (not the camera roll). Each photo is stamped with the quest, time and GPS. Map quests only complete within 60 m of the pin, checked at the moment the photo is taken.
+- **Location is the proof**: map quests complete only when you check in within 60 m of the pin.
+- **Photos are optional bonuses**: check in with a photo from the in-app live camera for +50% XP (+25% from the camera roll) and better card odds. Photos are stamped with the quest, time and GPS. Cards without a photo get category art.
 - **Rarity cards**: Common → Uncommon → Rare → Epic → Legendary, with your photo, place and date. Collection with rarity filters.
 - **XP and levels**, **gear** unlocked by level (equip it on your avatar), **skill paths** (Explorer, Photographer, Socialite).
 - **Walking XP and item drops** every 400 m (XP Potion, Lucky Charm, Golden Compass, Shooting Star). Vehicle-speed movement doesn't count.
