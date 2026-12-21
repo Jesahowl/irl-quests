@@ -42,6 +42,25 @@
         <div id="gps-status" class="gps-status">Finding you…</div>
         <button id="btn-recenter" class="fab fab-recenter" aria-label="Recenter">◎</button>
         <div id="map-sheet" class="map-sheet hidden"></div>
+        <div id="explore" class="explore" data-snap="peek">
+          <div class="ex-grab">
+            <div class="ex-handle"></div>
+            <div class="ex-head">
+              <div><div class="ex-title">Explore</div><div class="ex-sub" id="ex-sub"></div></div>
+              <button class="ex-filter-btn" id="ex-reset">Reset</button>
+            </div>
+          </div>
+          <div class="ex-body">
+            <div class="ex-range">
+              <div class="ex-range-top"><span>Distance</span><b id="ex-km">Any</b></div>
+              <input type="range" id="ex-range" min="1" max="11" step="1" value="11" aria-label="Maximum distance" />
+              <div class="ex-range-ticks"><span>0.5 km</span><span>5 km</span><span>Any</span></div>
+            </div>
+            <div class="ex-chips" id="ex-types"></div>
+            <div class="ex-chips" id="ex-tiers"></div>
+            <div id="ex-list" class="list"></div>
+          </div>
+        </div>
       </section>
 
       <!-- Quests -->

@@ -34,89 +34,89 @@ const THEMES_PER_DAY = 3;
 // cat = broad category (labels, XP bonuses), theme = daily rotation group.
 const NOBRAND = '[!"brand"]';
 const PLACES = [
-  { pin: 'nature', cat: 'nature', theme: 'outdoors', icon: '🌿', fallback: 'a local park',
+  { type: 'Parks', pin: 'nature', cat: 'nature', theme: 'outdoors', icon: '🌿', fallback: 'a local park',
     q: ['["leisure"~"^(park|garden|nature_reserve)$"]', '["natural"="wood"]'],
     match: (t) => ['park', 'garden', 'nature_reserve'].includes(t.leisure) || t.natural === 'wood',
     titles: ['Find something blooming in {n}', 'Spot a bird at {n}', 'Find the biggest tree in {n}', 'Leaf hunt at {n}'],
     desc: 'Check in at {n}. Photo bonus: the best living thing you find.' },
-  { pin: 'beach', cat: 'nature', theme: 'outdoors', icon: '🏖', fallback: 'the beach',
+  { type: 'Beaches', pin: 'beach', cat: 'nature', theme: 'outdoors', icon: '🏖', fallback: 'the beach',
     q: ['["natural"="beach"]'], match: (t) => t.natural === 'beach',
     titles: ['Toes in the sand at {n}', 'Beach day: {n}', 'Shell hunt at {n}'],
     desc: 'Check in at {n}. Photo bonus: the waterline or a shell.' },
-  { pin: 'local', cat: 'local', theme: 'local', icon: '☕', fallback: 'a local café',
+  { type: 'Cafés', pin: 'local', cat: 'local', theme: 'local', icon: '☕', fallback: 'a local café',
     q: ['["amenity"~"^(cafe|ice_cream)$"]' + NOBRAND, '["shop"="bakery"]' + NOBRAND, '["amenity"="bakery"]'],
     match: (t) => ['cafe', 'bakery', 'ice_cream'].includes(t.amenity) || t.shop === 'bakery',
     titles: ['Treat yourself at {n}', 'Coffee run: {n}', 'Support local: {n}'],
     desc: 'Check in at {n} and grab something small. Local quests help the places that make your area yours.' },
-  { pin: 'local', cat: 'local', theme: 'local', icon: '🛍', fallback: 'a local shop',
+  { type: 'Local shops', pin: 'local', cat: 'local', theme: 'local', icon: '🛍', fallback: 'a local shop',
     q: ['["shop"~"^(books|gift|art|music)$"]' + NOBRAND, '["amenity"="marketplace"]'],
     match: (t) => ['books', 'gift', 'art', 'music'].includes(t.shop) || t.amenity === 'marketplace',
     titles: ['Browse {n}', 'Find a hidden gem at {n}'],
     desc: 'Check in at {n}. Photo bonus: the most interesting thing on the shelves.' },
-  { pin: 'food', cat: 'local', theme: 'local', icon: '🍜', fallback: 'a local eatery',
+  { type: 'Food', pin: 'food', cat: 'local', theme: 'local', icon: '🍜', fallback: 'a local eatery',
     q: ['["amenity"~"^(restaurant|food_court)$"]' + NOBRAND, '["amenity"="fast_food"]' + NOBRAND, '["street_vendor"="yes"]'],
     match: (t) => ['restaurant', 'fast_food', 'food_court'].includes(t.amenity) || t.street_vendor === 'yes',
     titles: ['Taste test: {n}', 'Try something new at {n}', 'Lunch quest: {n}'],
     desc: 'Check in at {n}. Photo bonus: whatever you order.' },
-  { pin: 'art', cat: 'explore', theme: 'culture', icon: '🎨', fallback: 'a public artwork',
+  { type: 'Public art', pin: 'art', cat: 'explore', theme: 'culture', icon: '🎨', fallback: 'a public artwork',
     q: ['["tourism"="artwork"]'], match: (t) => t.tourism === 'artwork',
     titles: ['Art hunt: {n}', 'Find the artwork: {n}'],
     desc: 'Track down {n} and check in. Photo bonus: a creative angle.' },
-  { pin: 'history', cat: 'explore', theme: 'culture', icon: '🏰', fallback: 'a historic spot',
+  { type: 'History', pin: 'history', cat: 'explore', theme: 'culture', icon: '🏰', fallback: 'a historic spot',
     q: ['["historic"]'], match: (t) => !!t.historic,
     titles: ['History hunt: {n}', 'Uncover {n}'],
     desc: 'Find {n} and check in. Read any plaque while you are there.' },
-  { pin: 'museum', cat: 'explore', theme: 'culture', icon: '🏛', fallback: 'a museum',
+  { type: 'Museums', pin: 'museum', cat: 'explore', theme: 'culture', icon: '🏛', fallback: 'a museum',
     q: ['["tourism"~"^(museum|gallery)$"]', '["amenity"="arts_centre"]'],
     match: (t) => ['museum', 'gallery'].includes(t.tourism) || t.amenity === 'arts_centre',
     titles: ['Culture stop: {n}', 'Gallery walk: {n}', 'Find your favourite piece at {n}'],
     desc: 'Visit {n} and check in. Photo bonus: your favourite piece (where photos are allowed).' },
-  { pin: 'view', cat: 'explore', theme: 'views', icon: '🌄', fallback: 'a viewpoint',
+  { type: 'Views', pin: 'view', cat: 'explore', theme: 'views', icon: '🌄', fallback: 'a viewpoint',
     q: ['["tourism"="viewpoint"]'], match: (t) => t.tourism === 'viewpoint',
     titles: ['Catch the view at {n}', 'Lookout walk: {n}'],
     desc: 'Walk up to {n} and check in. Photo bonus: the view.' },
-  { pin: 'library', cat: 'explore', theme: 'books', icon: '📚', fallback: 'the library',
+  { type: 'Libraries', pin: 'library', cat: 'explore', theme: 'books', icon: '📚', fallback: 'the library',
     q: ['["amenity"="library"]'], match: (t) => t.amenity === 'library',
     titles: ['Bookworm: visit {n}'],
     desc: 'Pop into {n} and check in. Photo bonus: a book cover that catches your eye.' },
-  { pin: 'bookbox', cat: 'explore', theme: 'books', icon: '📖', fallback: 'a street library',
+  { type: 'Street libraries', pin: 'bookbox', cat: 'explore', theme: 'books', icon: '📖', fallback: 'a street library',
     q: ['["amenity"="public_bookcase"]'], match: (t) => t.amenity === 'public_bookcase',
     titles: ['Street library: {n}', 'Take a book, leave a book'],
     desc: 'Find {n} and check in. Swap a book if you have one.' },
-  { pin: 'explore', cat: 'explore', theme: 'views', icon: '⛲', fallback: 'a fountain',
+  { type: 'Fountains', pin: 'explore', cat: 'explore', theme: 'views', icon: '⛲', fallback: 'a fountain',
     q: ['["amenity"="fountain"]'], match: (t) => t.amenity === 'fountain',
     titles: ['Make a wish at {n}'],
     desc: 'Find {n} and check in. Photo bonus: the water.' },
-  { pin: 'playground', cat: 'fun', theme: 'play', icon: '🛝', fallback: 'a playground',
+  { type: 'Playgrounds', pin: 'playground', cat: 'fun', theme: 'play', icon: '🛝', fallback: 'a playground',
     q: ['["leisure"="playground"]'], match: (t) => t.leisure === 'playground',
     titles: ['Swing by {n}', 'Be a kid again at {n}'],
     desc: 'Check in at {n}. One go on the swings is mandatory.' },
-  { pin: 'skate', cat: 'fun', theme: 'play', icon: '🛹', fallback: 'a skate park',
+  { type: 'Skate parks', pin: 'skate', cat: 'fun', theme: 'play', icon: '🛹', fallback: 'a skate park',
     q: ['["leisure"="skatepark"]', '["sport"="skateboard"]'], match: (t) => t.leisure === 'skatepark' || t.sport === 'skateboard',
     titles: ['Drop in at {n}', 'Skate spot: {n}'],
     desc: 'Check in at {n}. Photo bonus: the best trick you see.' },
-  { pin: 'cinema', cat: 'fun', theme: 'play', icon: '🎬', fallback: 'a cinema',
+  { type: 'Cinemas', pin: 'cinema', cat: 'fun', theme: 'play', icon: '🎬', fallback: 'a cinema',
     q: ['["amenity"="cinema"]'], match: (t) => t.amenity === 'cinema',
     titles: ['Movie night at {n}', 'Popcorn quest: {n}'],
     desc: 'Check in at {n}. Photo bonus: the poster of what you would watch.' },
-  { pin: 'arcade', cat: 'fun', theme: 'play', icon: '🕹', fallback: 'an arcade',
+  { type: 'Arcades', pin: 'arcade', cat: 'fun', theme: 'play', icon: '🕹', fallback: 'an arcade',
     q: ['["leisure"="amusement_arcade"]'], match: (t) => t.leisure === 'amusement_arcade',
     titles: ['High score at {n}', 'Insert coin: {n}'],
     desc: 'Check in at {n}. Photo bonus: your score.' },
-  { pin: 'bowling', cat: 'fun', theme: 'play', icon: '🎳', fallback: 'a bowling alley',
+  { type: 'Bowling', pin: 'bowling', cat: 'fun', theme: 'play', icon: '🎳', fallback: 'a bowling alley',
     q: ['["leisure"="bowling_alley"]'], match: (t) => t.leisure === 'bowling_alley',
     titles: ['Strike! {n}', 'Bowl a frame at {n}'],
     desc: 'Check in at {n}. Photo bonus: your scorecard.' },
-  { pin: 'sport', cat: 'sport', theme: 'sport', icon: '⚽', fallback: 'a sports ground',
+  { type: 'Sports', pin: 'sport', cat: 'sport', theme: 'sport', icon: '⚽', fallback: 'a sports ground',
     q: ['["leisure"~"^(pitch|sports_centre|stadium|track)$"]'],
     match: (t) => ['pitch', 'sports_centre', 'stadium', 'track'].includes(t.leisure),
     titles: ['Kick about at {n}', 'Shoot some hoops at {n}', 'Get moving at {n}'],
     desc: 'Check in at {n} and play something, even for five minutes.' },
-  { pin: 'dogs', cat: 'animal', theme: 'animals', icon: '🐕', fallback: 'a dog park',
+  { type: 'Dog parks', pin: 'dogs', cat: 'animal', theme: 'animals', icon: '🐕', fallback: 'a dog park',
     q: ['["leisure"="dog_park"]'], match: (t) => t.leisure === 'dog_park',
     titles: ['Good dogs at {n}', 'Pup patrol: {n}'],
     desc: 'Check in at {n}. Photo bonus: a good dog (ask the owner first).' },
-  { pin: 'zoo', cat: 'animal', theme: 'animals', icon: '🦒', fallback: 'the zoo',
+  { type: 'Zoos', pin: 'zoo', cat: 'animal', theme: 'animals', icon: '🦒', fallback: 'the zoo',
     q: ['["tourism"~"^(zoo|aquarium)$"]'], match: (t) => ['zoo', 'aquarium'].includes(t.tourism),
     titles: ['Wild visit: {n}', 'Animal spotting at {n}'],
     desc: 'Check in at {n}. Photo bonus: your favourite animal.' },
@@ -205,7 +205,7 @@ function poiToQuest(rng, poi) {
   const name = poi.tags.name || pl.fallback;
   const fill = (s) => s.replaceAll('{n}', name);
   return {
-    cat: pl.cat, pin: pl.pin, icon: pl.icon, theme: pl.theme,
+    cat: pl.cat, pin: pl.pin, icon: pl.icon, theme: pl.theme, type: pl.type,
     title: fill(pick(rng, pl.titles)),
     desc: fill(pl.desc),
     place: poi.tags.name || null,
@@ -223,7 +223,7 @@ function mysteryQuest(rng, center, minM, maxM, existing = []) {
   const used = new Set(existing.map((e) => e.title));
   const choices = MYSTERY.filter(([t]) => !used.has(t));
   const [title, desc] = pick(rng, choices.length ? choices : MYSTERY);
-  return { cat: 'mystery', pin: 'mystery', icon: '❓', title, desc, lat: p.lat, lng: p.lng, place: null };
+  return { cat: 'mystery', pin: 'mystery', icon: '❓', type: 'Mystery', title, desc, lat: p.lat, lng: p.lng, place: null };
 }
 
 // Choose places spread out, from the themes in season first, with a mix of
@@ -318,3 +318,10 @@ export function allQuests(state) {
 }
 
 export function findQuest(state, id) { return allQuests(state).find((q) => q.id === id); }
+
+// Filter label for any quest (older saved quests may lack a type).
+export function questType(q) {
+  if (q.type) return q.type;
+  if (q.lat == null) return q.cat === 'deed' ? 'Good deeds' : 'Photo challenges';
+  return CATS[q.cat]?.label || 'Other';
+}

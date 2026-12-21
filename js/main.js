@@ -1,6 +1,6 @@
 import { loadState, saveState, resetState, putPhoto, getPhotoURL } from './store.js';
 import { $, $$, esc, haversine, fmtDist, dayKey, relTime, uid, timeLeftToday, timeLeftWeek } from './util.js';
-import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek } from './quests.js';
+import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
@@ -108,7 +108,7 @@ function setPosition(p, { simulated = false } = {}) {
   else st.classList.add('ok');
   ensureQuests(state, pos).then((changed) => { if (changed) { save(); refreshQuests(); } });
   if (selectedQuestId) renderSheet();
-  if ($('#screen-quests').classList.contains('active')) renderQuests();
+  if (mapReady) refreshQuests();
   save();
 }
 
@@ -207,18 +207,163 @@ function startMap() {
 }
 
 function refreshQuests() {
-  if (mapReady) MapView.setQuests(allQuests(state), state.completed, (q) => selectQuest(q.id));
+  if (mapReady) MapView.setQuests(allQuests(state).filter(passesFilters), state.completed, (q) => selectQuest(q.id));
   renderQuests();
+  renderExplore();
+}
+
+// =============== Explore sheet (pull-up list + filters) ===============
+const KM_ANY = 11;
+const kmOf = (v) => (v >= KM_ANY ? null : v * 0.5);
+const TIERS = [['daily', 'Daily'], ['weekly', 'Weekly'], ['global', 'Anywhere'], ['todo', 'Not done']];
+function filters() {
+  if (!state.settings.filters) state.settings.filters = { types: [], tiers: [], km: KM_ANY };
+  return state.settings.filters;
+}
+function passesFilters(q) {
+  const f = filters();
+  if (f.types.length && !f.types.includes(questType(q))) return false;
+  const tierSel = f.tiers.filter((t) => t !== 'todo');
+  if (tierSel.length && !tierSel.includes(q.tier)) return false;
+  if (f.tiers.includes('todo') && state.completed[q.id]) return false;
+  const km = kmOf(f.km);
+  if (km != null && q.lat != null && pos && haversine(pos, q) > km * 1000) return false;
+  return true;
+}
+
+function renderExplore() {
+  const f = filters();
+  const all = allQuests(state);
+  const shown = all.filter(passesFilters);
+  const open = shown.filter((q) => !state.completed[q.id]).length;
+  const km = kmOf(f.km);
+  $('#ex-sub').textContent = all.length
+    ? `${open} quest${open === 1 ? '' : 's'} to do${km != null ? ` within ${km} km` : ''}${f.types.length ? ` · ${f.types.length} type${f.types.length > 1 ? 's' : ''}` : ''}`
+    : (pos ? 'Finding quests near you…' : 'Waiting for your location…');
+  $('#ex-reset').style.visibility = f.types.length || f.tiers.length || f.km !== KM_ANY ? 'visible' : 'hidden';
+  $('#ex-range').value = f.km;
+  $('#ex-km').textContent = km == null ? 'Any' : `${km} km`;
+
+  // Type chips: every type in today's/this week's quests, plus any still selected.
+  const typeIcons = {};
+  all.forEach((q) => { typeIcons[questType(q)] ??= q.lat == null ? catIcon(q.cat === 'deed' ? 'deed' : 'photo') : (q.icon || catIcon(q.cat)); });
+  f.types.forEach((t) => (typeIcons[t] ??= '•'));
+  const types = Object.keys(typeIcons).sort();
+  $('#ex-types').innerHTML = `<button class="chip ${f.types.length ? '' : 'active'}" data-type="">All types</button>` +
+    types.map((t) => `<button class="chip ${f.types.includes(t) ? 'active' : ''}" data-type="${esc(t)}">${typeIcons[t]} ${esc(t)}</button>`).join('');
+  $('#ex-tiers').innerHTML = TIERS.map(([id, label]) => `<button class="chip ${f.tiers.includes(id) ? 'active' : ''}" data-tier="${id}">${label}</button>`).join('');
+  $$('#ex-types [data-type]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.type;
+    f.types = !t ? [] : f.types.includes(t) ? f.types.filter((x) => x !== t) : [...f.types, t];
+    save(); refreshQuests();
+  }));
+  $$('#ex-tiers [data-tier]').forEach((b) => (b.onclick = () => {
+    const t = b.dataset.tier;
+    f.tiers = f.tiers.includes(t) ? f.tiers.filter((x) => x !== t) : [...f.tiers, t];
+    save(); refreshQuests();
+  }));
+
+  const row = (q) => {
+    const done = state.completed[q.id];
+    const d = distanceTo(q);
+    const where = [q.place, q.lat == null ? 'Anywhere' : d != null ? (inRange(q) ? 'You’re here' : fmtDist(d)) : null].filter(Boolean).join(' · ');
+    return `<button class="row ex-row ${done ? 'done' : ''}" data-exq="${esc(q.id)}">
+      ${q.lat != null ? `<img class="sheet-sticker" src="${MapView.stickerSrc(q)}" alt="">` : `<div class="sheet-icon" style="background:${catColor(q.cat)}22">${qIcon(q)}</div>`}
+      <div class="row-main">
+        <div class="row-title">${esc(q.title)}</div>
+        <div class="row-sub">${esc(questType(q))}${where ? ' · ' + esc(where) : ''}</div>
+        <div class="row-sub desc">${esc(q.desc)}</div>
+        <div class="ex-tags">
+          <span class="tag xp">+${questXP(state, q)} XP</span>
+          <span class="tag">${q.tier === 'weekly' ? '⭐ Weekly · ' + timeLeftWeek() : q.tier === 'global' ? '🌍 Anywhere today' : '⏱ ' + timeLeftToday()}</span>
+          ${done ? '<span class="tag dist-ok">✓ Done</span>' : ''}
+        </div>
+      </div>
+    </button>`;
+  };
+  const byDist = (a, b) => (!!state.completed[a.id] - !!state.completed[b.id]) || ((distanceTo(a) ?? 0) - (distanceTo(b) ?? 0));
+  const mapQs = shown.filter((q) => q.lat != null).sort(byDist);
+  const anyQs = shown.filter((q) => q.lat == null).sort(byDist);
+  $('#ex-list').innerHTML = !shown.length
+    ? `<div class="empty"><div class="big">🔎</div>${all.length ? 'No quests match these filters.' : 'Quests will appear here.'}</div>`
+    : (mapQs.length ? `<div class="ex-section">On the map</div>${mapQs.map(row).join('')}` : '')
+      + (anyQs.length ? `<div class="ex-section">Anywhere</div>${anyQs.map(row).join('')}` : '');
+  $$('#ex-list [data-exq]').forEach((b) => (b.onclick = () => {
+    const q = findQuest(state, b.dataset.exq);
+    if (!q) return;
+    if (q.lat != null) { MapView.flyTo(q); selectQuest(q.id); } else openAnywhere(q);
+  }));
+}
+
+function setExploreSnap(snap) {
+  const el = $('#explore');
+  el.dataset.snap = snap;
+  const H = el.clientHeight;
+  const peek = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ex-peek')) || 128;
+  const y = snap === 'full' ? 0 : snap === 'half' ? Math.round(H * 0.45) : H - peek;
+  el.style.setProperty('--ex-y', y + 'px');
+  $('#btn-recenter').style.opacity = snap === 'peek' ? 1 : 0;
+  if (snap === 'peek') $('.ex-body', el).scrollTop = 0;
+}
+
+function bindExplore() {
+  const el = $('#explore');
+  const grab = $('.ex-grab', el);
+  let startY = 0, startT = 0, lastY = 0, lastT = 0, vel = 0, dragging = false, moved = 0;
+  const currentY = () => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+  grab.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    dragging = true; moved = 0;
+    startY = lastY = e.clientY; startT = currentY(); lastT = e.timeStamp; vel = 0;
+    el.classList.add('dragging');
+    grab.setPointerCapture(e.pointerId);
+  });
+  grab.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dy = e.clientY - startY;
+    moved = Math.max(moved, Math.abs(dy));
+    const H = el.clientHeight;
+    el.style.setProperty('--ex-y', Math.min(H - 60, Math.max(0, startT + dy)) + 'px');
+    vel = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT);
+    lastY = e.clientY; lastT = e.timeStamp;
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    el.classList.remove('dragging');
+    const snap = el.dataset.snap;
+    if (moved < 6) { setExploreSnap(snap === 'peek' ? 'half' : 'peek'); return; } // tap toggles
+    const H = el.clientHeight;
+    const y = currentY();
+    const order = ['full', 'half', 'peek'];
+    let target;
+    if (vel > 0.5) target = order[Math.min(2, order.indexOf(snap) + 1)];
+    else if (vel < -0.5) target = order[Math.max(0, order.indexOf(snap) - 1)];
+    else target = y < H * 0.22 ? 'full' : y < H * 0.7 ? 'half' : 'peek';
+    setExploreSnap(target);
+  };
+  grab.addEventListener('pointerup', end);
+  grab.addEventListener('pointercancel', end);
+  // Tapping the peeking sheet's body opens it too.
+  $('.ex-body', el).addEventListener('click', (e) => { if (el.dataset.snap === 'peek' && !e.target.closest('[data-exq]')) setExploreSnap('half'); }, true);
+  $('#ex-range').addEventListener('input', (e) => { filters().km = +e.target.value; refreshQuests(); });
+  $('#ex-range').addEventListener('change', () => save());
+  $('#ex-reset').onclick = () => { state.settings.filters = { types: [], tiers: [], km: KM_ANY }; save(); refreshQuests(); };
+  window.addEventListener('resize', () => setExploreSnap(el.dataset.snap));
+  setExploreSnap('peek');
 }
 
 function selectQuest(id) {
   selectedQuestId = id;
+  $('#explore').classList.add('away');
+  setExploreSnap('peek');
   renderSheet();
 }
 
 function closeSheet() {
   selectedQuestId = null;
   $('#map-sheet').classList.add('hidden');
+  $('#explore').classList.remove('away');
 }
 
 function distanceTo(q) { return pos && q.lat != null ? haversine(pos, q) : null; }
@@ -702,6 +847,7 @@ function bindUI() {
   $$('#quest-tabs button').forEach((b) => (b.onclick = () => { questTab = b.dataset.tab; renderQuests(); }));
   $('#hud-profile').onclick = () => showScreen('me');
   $('#btn-recenter').onclick = () => MapView.recenter(pos);
+  bindExplore();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { renderHUD(); if (pos) ensureQuests(state, pos).then((c) => c && (save(), refreshQuests())); }
   });
