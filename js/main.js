@@ -1,6 +1,6 @@
 import { loadState, saveState, resetState, putPhoto, getPhotoURL } from './store.js';
 import { $, $$, esc, haversine, fmtDist, dayKey, relTime, uid, timeLeftToday, timeLeftWeek } from './util.js';
-import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType } from './quests.js';
+import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType, revealNearby } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
@@ -12,6 +12,7 @@ const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for 
 const state = loadState();
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
+let lastRevealPos = null;
 let walkXPCarry = 0;
 let mapReady = false;
 let questTab = 'daily';
@@ -106,7 +107,16 @@ function setPosition(p, { simulated = false } = {}) {
   if (state.settings.simulate) { st.textContent = 'Test mode: tap the map to move'; st.classList.remove('ok'); }
   else if (pos.acc > 60) { st.textContent = `Weak GPS (±${Math.round(pos.acc)} m)`; st.classList.remove('ok'); }
   else st.classList.add('ok');
-  ensureQuests(state, pos).then((changed) => { if (changed) { save(); refreshQuests(); } });
+  ensureQuests(state, pos).then((changed) => {
+    // Off-theme places pop up when you're within 1 km (checked every ~100 m of movement).
+    let found = false;
+    if (changed || !lastRevealPos || haversine(lastRevealPos, pos) > 100) {
+      lastRevealPos = { ...pos };
+      found = revealNearby(state, pos);
+      if (found && !changed) toast('📍 New quest nearby! Check the map.');
+    }
+    if (changed || found) { save(); refreshQuests(); }
+  });
   if (selectedQuestId) renderSheet();
   if (mapReady) refreshQuests();
   save();
@@ -276,6 +286,7 @@ function renderExplore() {
         <div class="ex-tags">
           <span class="tag xp">+${questXP(state, q)} XP</span>
           <span class="tag">${q.tier === 'weekly' ? '⭐ Weekly · ' + timeLeftWeek() : q.tier === 'global' ? '🌍 Anywhere today' : '⏱ ' + timeLeftToday()}</span>
+          ${q.nearby ? '<span class="tag">📍 Nearby find</span>' : ''}
           ${done ? '<span class="tag dist-ok">✓ Done</span>' : ''}
         </div>
       </div>
@@ -378,6 +389,7 @@ function questMetaTags(q) {
   const d = distanceTo(q);
   const done = state.completed[q.id];
   const tags = [`<span class="tag xp">+${questXP(state, q)} XP</span>`, `<span class="tag">${q.icon || catIcon(q.cat)} ${CATS[q.cat]?.label || ''}</span>`];
+  if (q.nearby) tags.push('<span class="tag">📍 Nearby find</span>');
   if (q.tier === 'weekly') tags.push(`<span class="tag">⭐ Weekly · ${timeLeftWeek()} left</span>`);
   else if (q.tier === 'daily') tags.push(`<span class="tag">⏱ ${timeLeftToday()} left</span>`);
   if (d != null && !done) tags.push(`<span class="tag ${inRange(q) ? 'dist-ok' : 'dist-far'}">${inRange(q) ? 'You’re here' : fmtDist(d) + ' away'}</span>`);

@@ -256,6 +256,15 @@ function choosePOIs(rng, pois, center, n, minM, maxM, { themes, exclude = new Se
   return chosen;
 }
 
+let fetchingPois = false;
+const KEEP_TAGS = ['name', 'leisure', 'natural', 'amenity', 'shop', 'tourism', 'historic', 'sport', 'street_vendor'];
+function compactPOIs(pois) {
+  return pois.filter((p) => placeFor(p.tags)).map((p) => ({
+    id: p.id, lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6),
+    tags: Object.fromEntries(KEEP_TAGS.filter((k) => p.tags[k] != null).map((k) => [k, p.tags[k]])),
+  }));
+}
+
 // Build (or reuse) the quest set for today / this week around the player.
 export async function ensureQuests(state, pos) {
   const today = dayKey();
@@ -264,6 +273,16 @@ export async function ensureQuests(state, pos) {
   const wKey = 'week:' + week;
   const needDay = !state.anchors[dKey] || (pos && haversine(state.anchors[dKey], pos) > 4000);
   const needWeek = !state.anchors[wKey] || (pos && haversine(state.anchors[wKey], pos) > 8000);
+  if (pos && !needDay && !needWeek && !state.anchors[dKey].pois && !fetchingPois) {
+    // Today's quests were made before nearby finds existed: fetch places once, keep the quests.
+    fetchingPois = true;
+    try {
+      const pois = await fetchPOIs(state.anchors[dKey], 2600);
+      state.anchors[dKey].pois = compactPOIs(pois);
+      return true;
+    } catch (e) { console.warn('POI fetch failed', e); } finally { fetchingPois = false; }
+    return false;
+  }
   if (!pos || (!needDay && !needWeek)) return false;
 
   // Drop anchors from old periods.
@@ -292,7 +311,8 @@ export async function ensureQuests(state, pos) {
       ...located.map((q, i) => ({ ...q, id: `${dKey}:${area}:L${i}`, tier: 'daily', xp: q.cat === 'mystery' ? 60 : 50 })),
       ...anywhere.map((q, i) => ({ ...q, id: `${dKey}:G${i}`, tier: 'global', xp: q.cat === 'deed' ? 60 : 40 })),
     ];
-    state.anchors[dKey] = { lat: pos.lat, lng: pos.lng, quests };
+    // Keep today's nearby places (compact) so off-theme ones can pop up when you're close.
+    state.anchors[dKey] = { lat: pos.lat, lng: pos.lng, quests, pois: compactPOIs(pois) };
   }
 
   if (needWeek) {
@@ -324,4 +344,35 @@ export function questType(q) {
   if (q.type) return q.type;
   if (q.lat == null) return q.cat === 'deed' ? 'Good deeds' : 'Photo challenges';
   return CATS[q.cat]?.label || 'Other';
+}
+
+// ---------- Nearby finds ----------
+// Places outside today's themes still show up once you're within 1 km of them.
+export const NEARBY_M = 1000;
+const NEARBY_MAX_OPEN = 6; // at most this many open nearby finds around you at once
+export function revealNearby(state, pos) {
+  const dKey = 'day:' + dayKey();
+  const anchor = state.anchors[dKey];
+  if (!anchor?.pois || !pos) return false;
+  const today = themesForDay();
+  const used = new Set(allQuests(state).map((q) => q.osm).filter(Boolean));
+  const near = (q) => haversine(pos, q) <= NEARBY_M;
+  const open = anchor.quests.filter((q) => q.nearby && !state.completed[q.id] && near(q));
+  if (open.length >= NEARBY_MAX_OPEN) return false;
+  const perPin = {};
+  open.forEach((q) => (perPin[q.pin] = (perPin[q.pin] || 0) + 1));
+  const candidates = anchor.pois
+    .filter((p) => !used.has(p.id) && near(p) && !today.includes(placeFor(p.tags)?.theme))
+    .sort((a, b) => (b.tags.name ? 1 : 0) - (a.tags.name ? 1 : 0) || haversine(pos, a) - haversine(pos, b));
+  let added = 0;
+  for (const p of candidates) {
+    if (open.length + added >= NEARBY_MAX_OPEN) break;
+    const q = poiToQuest(seeded(dKey + p.id), p);
+    if (!q || (perPin[q.pin] || 0) >= 2) continue;
+    if (anchor.quests.some((x) => x.lat != null && haversine(x, p) < 80)) continue;
+    perPin[q.pin] = (perPin[q.pin] || 0) + 1;
+    anchor.quests.push({ ...q, id: `${dKey}:N:${p.id}`, tier: 'daily', xp: 50, nearby: true });
+    added++;
+  }
+  return added > 0;
 }
