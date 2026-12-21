@@ -9,7 +9,7 @@ import { sticker, questSticker, placeSticker, icon, catHue, tradingCard, ticket,
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-21.6'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.1'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 let pos = null; // current position {lat,lng,acc,ts}
@@ -25,6 +25,7 @@ let journalDay = null; // 'YYYY-MM-DD' picked in the calendar
 let journalMonth = null; // first day of the month shown
 let screen = 'map';
 let selectedQuestId = null;
+let social = null; // the screens for playing with others, off until there's a server (see startSocialPreview)
 
 // =============== Helpers ===============
 const save = (now) => saveState(state, now);
@@ -654,6 +655,7 @@ function showScreen(name) {
   $$('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.screen === name));
   if (name === 'map') MapView.resize();
   renderScreen();
+  social?.onScreen(name);
 }
 
 function renderHUD() {
@@ -680,6 +682,7 @@ function renderQuests() {
     weekly: `This week’s places: ${themes(themesForWeek())}. Better cards too.`,
     global: 'Do these anywhere today. Good deeds count too.',
   }[questTab] + (quests.length ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
+  $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
     list.innerHTML = `<div class="empty">${sticker('explore')}${pos ? 'Finding quests near you…' : 'Waiting for your location…'}</div>`;
     return;
@@ -701,7 +704,7 @@ function renderCards() {
   const root = $('#cards-content');
   const total = state.cards.length;
   if (!total) {
-    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div><div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.</div>`;
+    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div>${social ? social.entry('cards') : ''}<div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.</div>`;
     return;
   }
   const showcase = cardsView === 'showcase';
@@ -721,6 +724,7 @@ function renderCards() {
     <div class="screen-head"><h1>${showcase ? 'Showcase' : 'All cards'}</h1><button class="link" data-view>${showcase ? `See all ${total}` : 'Showcase'}</button></div>
     ${showcase ? (deck.length ? `<div class="stage hue" id="stage"><div class="swipe" id="showcase">${deck.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div></div>` : none) : ''}
     ${chips}
+    ${showcase && social ? social.entry('cards') : ''}
     ${showcase
       ? `<h2>Latest</h2><div class="card-row">${state.cards.slice(0, 4).map((c) => cardHTML(c, { cls: 'mini' })).join('')}</div>`
       : cards.length ? `<div class="card-grid">${cards.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div>` : none}`;
@@ -763,6 +767,7 @@ function renderFeed() {
   const days_ = streak(state);
   const root = $('#feed-content');
   root.innerHTML = `
+    ${social ? social.entry('feed') : ''}
     <div class="screen-head"><h1>${journalMonth.toLocaleDateString(undefined, y === today.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}</h1>
       <div class="month-nav"><button class="round-btn" data-month="-1" aria-label="Previous month" ${canPrev ? '' : 'disabled'}>${icon('prev')}</button><button class="round-btn" data-month="1" aria-label="Next month" ${canNext ? '' : 'disabled'}>${icon('next')}</button></div></div>
     <div class="calendar">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(blanks)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}</div>
@@ -816,6 +821,8 @@ function renderMe() {
 
     <button class="group line tap" data-recap>${sticker('weekly')}<div class="row-main"><b>Your ${new Date().getFullYear()} recap</b><div class="row-sub">Your year in quests and cards</div></div>${icon('next')}</button>
 
+    ${social ? social.entry('me') : ''}
+
     ${head('Gear', 'Tap to wear')}
     <div class="tiles">
       ${GEAR.map((g) => {
@@ -844,6 +851,7 @@ function renderMe() {
     ${head('Coming next')}
     <div class="group">
       ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings'], ['tab-cards', 'Trading', 'Swap cards with other players'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
+        .slice(social ? 3 : 0)
         .map(([n, t, d]) => `<div class="line">${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div></div>`).join('')}
     </div>
 
@@ -965,8 +973,22 @@ function bindUI() {
   });
 }
 
+// Adding ?preview=social to the address shows the social screens with made-up players.
+async function startSocialPreview() {
+  if (new URLSearchParams(location.search).get('preview') !== 'social') return;
+  const [{ createSocial }, { sampleSource }] = await Promise.all([import('./social.js'), import('./social-sample.js')]);
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/social.css' }));
+  social = createSocial(sampleSource(), {
+    quests: () => allQuests(state).filter((q) => q.lat != null && !state.completed[q.id]).sort(byDistance),
+    avatar: avatarSticker, showModal, toast,
+  });
+  renderScreen();
+  social.onScreen(screen);
+}
+
 function boot() {
   bindUI();
+  startSocialPreview().catch((e) => console.warn('Social preview failed', e));
   if (!state.player) onboarding();
   else { renderHUD(); startGeolocation(); }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

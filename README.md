@@ -20,6 +20,8 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 
 Progress and photos are saved on the device only (localStorage + IndexedDB). Parties, leaderboards, a shared feed and trading need accounts and a server, and are listed as "Coming next" in the app.
 
+Their screens are built (`js/social.js`, `css/social.css`) but switched off. Add `?preview=social` to the address to try them with made-up players (`js/social-sample.js`). To make them real, write a source with the same methods as the sample one that talks to a server.
+
 ## Hosting (GitHub Pages)
 The workflow in `.github/workflows/pages.yml` deploys the site on every push to `main`. To turn it on: repo **Settings › Pages › Build and deployment › Source: GitHub Actions**. Pages for a private repo needs a paid GitHub plan; on a free plan the repo has to be public.
 

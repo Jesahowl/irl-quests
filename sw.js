@@ -1,6 +1,6 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
 // Bump VERSION with every release: phones then fetch the whole new version at once and switch over.
-const VERSION = 'irlq-v8';
+const VERSION = 'irlq-v9';
 const TILE_LIMIT = 800;
 const STICKERS = [
   'explore', 'nature', 'local', 'mystery', 'deed', 'weekly', 'done', 'beach', 'playground', 'skate', 'museum', 'food',
