@@ -21,8 +21,14 @@ export function offset(p, distM, bearingDeg) {
   return { lat: (lat2 * 180) / Math.PI, lng: (lng2 * 180) / Math.PI };
 }
 
+let miles = false;
+export function useMiles(on) { miles = !!on; }
 export function fmtDist(m) {
   if (m == null || !isFinite(m)) return '—';
+  if (miles) {
+    const mi = m / 1609.344;
+    return mi < 0.1 ? `${Math.round(m * 3.28084 / 10) * 10} ft` : `${mi.toFixed(mi < 10 ? 1 : 0)} mi`;
+  }
   if (m < 1000) return `${Math.round(m)} m`;
   return `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 }

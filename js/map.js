@@ -2,6 +2,7 @@
 // falling back to CARTO Voyager raster tiles if the vector style can't load.
 
 import { PLACE_STICKERS, questSticker } from './looks.js';
+import { offset } from './util.js';
 
 // icons/pins has the map versions of the place stickers, whose artwork touches the ground at y = 67 of 72.
 const pinSrc = (name) => `./icons/pins/${name}.svg`;
@@ -25,6 +26,7 @@ let meMarker = null;
 let questMarkers = new Map();
 let following = true;
 let onMapTap = null;
+let reach = null; // { m: check-in radius in metres, at: where the circle is drawn }
 
 // The map library is most of the download, so the rest of the game starts without waiting for it.
 const load = (tag, props) => new Promise((resolve, reject) => {
@@ -35,8 +37,9 @@ const loadLibrary = () => Promise.all([
   load('script', { src: 'vendor/maplibre/maplibre-gl.js' }),
 ]);
 
-export async function initMap(container, center, { onTap } = {}) {
+export async function initMap(container, center, { onTap, avatar, radius } = {}) {
   onMapTap = onTap;
+  reach = { m: radius, at: center };
   await loadLibrary();
   map = new maplibregl.Map({
     container,
@@ -57,14 +60,70 @@ export async function initMap(container, center, { onTap } = {}) {
       map.setStyle(RASTER_STYLE);
     }
   });
-  map.on('style.load', hideBusStops);
+  map.on('style.load', () => { hideBusStops(); warmPaper(); drawReach(); });
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
 
   const el = document.createElement('div');
-  el.className = 'me-dot';
+  el.className = 'me-pin';
+  el.innerHTML = `<img src="${avatar}" alt="You" draggable="false">`;
   meMarker = new maplibregl.Marker({ element: el }).setLngLat([center.lng, center.lat]).addTo(map);
   return map;
+}
+
+export function setAvatar(src) {
+  const img = meMarker?.getElement().firstElementChild;
+  if (img && img.getAttribute('src') !== src) img.src = src;
+}
+
+// ---------- Warm paper colours ----------
+// Recolours the style's own layers by what they draw, so roads, parks and water keep all their detail.
+const PAPER = { land: '#f6efdf', block: '#fbf7ec', homes: 'rgba(251, 247, 236, .5)', edge: '#e6dabf', civic: '#f3e8d0', park: '#bfe5a4', pitch: '#cdeab4', sand: '#f7e6b0', water: '#9ed8f5', road: '#ffffff', main: '#ffe9b8', rail: '#d3c9b4' };
+function paperColour(layer) {
+  const { id, type } = layer;
+  if (type === 'background') return PAPER.land;
+  switch (layer['source-layer']) {
+    case 'water': case 'waterway': return PAPER.water;
+    case 'park': return PAPER.park;
+    case 'landcover': return /sand/.test(id) ? PAPER.sand : /ice/.test(id) ? null : PAPER.park;
+    case 'landuse': return /pitch|track/.test(id) ? PAPER.pitch : /cemetery/.test(id) ? PAPER.park : /residential/.test(id) ? PAPER.homes : PAPER.civic;
+    case 'building': return PAPER.block;
+    case 'transportation': return /casing/.test(id) ? PAPER.edge : /rail/.test(id) ? PAPER.rail : /motorway|trunk|primary/.test(id) ? PAPER.main : PAPER.road;
+    default: return null;
+  }
+}
+const COLOUR_OF = { background: 'background-color', fill: 'fill-color', line: 'line-color', 'fill-extrusion': 'fill-extrusion-color' };
+function warmPaper() {
+  for (const layer of map.getStyle()?.layers || []) {
+    const prop = COLOUR_OF[layer.type];
+    const colour = prop && paperColour(layer);
+    if (!colour || layer.paint?.['fill-pattern'] || layer.paint?.['line-pattern']) continue;
+    map.setPaintProperty(layer.id, prop, colour);
+    if (layer.type === 'fill' && layer['source-layer'] === 'building') map.setPaintProperty(layer.id, 'fill-outline-color', PAPER.edge);
+  }
+}
+
+// ---------- The dashed circle: how close a quest must be to check in ----------
+function reachShape() {
+  const ring = Array.from({ length: 65 }, (_, i) => { const p = offset(reach.at, reach.m, (i % 64) * 5.625); return [p.lng, p.lat]; });
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
+}
+function drawReach() {
+  if (map.getSource('reach')) return;
+  map.addSource('reach', { type: 'geojson', data: reachShape() });
+  map.addLayer({ id: 'reach-fill', type: 'fill', source: 'reach', paint: { 'fill-color': '#5b4cf5', 'fill-opacity': 0.14 } });
+  map.addLayer({ id: 'reach-line', type: 'line', source: 'reach', paint: { 'line-color': '#5b4cf5', 'line-width': 2.5, 'line-dasharray': [2.4, 1.6] } });
+}
+
+// A small still map for the back of a card. Returns a function that clears it away, or null if the map hasn't loaded.
+export function stillMap(container, p) {
+  if (!map?.isStyleLoaded()) return null;
+  const style = map.getStyle();
+  style.layers = style.layers.filter((l) => l.source !== 'reach');
+  delete style.sources.reach;
+  const still = new maplibregl.Map({ container, style, center: [p.lng, p.lat], zoom: 15.2, interactive: false, attributionControl: { compact: true }, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
+  still.setPadding({ top: 40 }); // the pin stands above the spot, so the spot sits a little below the middle
+  return () => still.remove();
 }
 
 // ---------- Hide bus stops ----------
@@ -99,6 +158,10 @@ export function setMe(pos) {
   meMarker.setLngLat([pos.lng, pos.lat]);
   const c = map.getCenter();
   const off = Math.hypot(c.lat - pos.lat, c.lng - pos.lng) > 0.00002; // about 2 m, so GPS jitter doesn't keep the map redrawing
+  if (Math.hypot(reach.at.lat - pos.lat, reach.at.lng - pos.lng) > 0.00002) {
+    reach.at = { lat: pos.lat, lng: pos.lng };
+    map.getSource('reach')?.setData(reachShape());
+  }
   if (following && off) map.easeTo({ center: [pos.lng, pos.lat], duration: 600 });
 }
 

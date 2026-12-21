@@ -1,17 +1,18 @@
 import { loadState, saveState, resetState, putPhoto, getPhotoURL } from './store.js';
-import { $, $$, esc, haversine, fmtDist, dayKey, uid, timeLeftToday, timeLeftWeek } from './util.js';
+import { $, $$, esc, haversine, fmtDist, useMiles, dayKey, uid, timeLeftToday, timeLeftWeek } from './util.js';
 import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType, revealNearby } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
 } from './progress.js';
-import { sticker, questSticker, placeSticker, icon, catHue, tradingCard, ticket, swipeRow } from './looks.js';
+import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, swipeRow } from './looks.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-21.6'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.4'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
+useMiles(state.settings.miles);
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
 let lastRevealPos = null;
@@ -25,6 +26,7 @@ let journalDay = null; // 'YYYY-MM-DD' picked in the calendar
 let journalMonth = null; // first day of the month shown
 let screen = 'map';
 let selectedQuestId = null;
+let social = null; // the screens for playing with others, off unless the preview is on (see startSocial)
 
 // =============== Helpers ===============
 const save = (now) => saveState(state, now);
@@ -111,10 +113,10 @@ function onLevelUp(L) {
 
 function checkAchievements() {
   for (const a of ACHIEVEMENTS) {
-    if (!state.achievements[a.id] && a.test(state)) {
+    if (!state.achievements[a.id] && a.count(state) >= a.goal) {
       state.achievements[a.id] = Date.now();
-      addFeed(a.sticker, `Achievement unlocked: ${a.name}`);
-      toast(`${sticker(a.sticker)}<span>Achievement: <b>${esc(a.name)}</b></span>`);
+      addFeed(a.sticker, `Earned the ${a.name} medal`);
+      toast(`${sticker(a.sticker)}<span>New medal: <b>${esc(a.name)}</b></span>`);
       gainXP(25);
     }
   }
@@ -139,7 +141,7 @@ function setPosition(p, { simulated = false } = {}) {
     if (changed || !lastRevealPos || haversine(lastRevealPos, pos) > 100) {
       lastRevealPos = { ...pos };
       found = revealNearby(state, pos);
-      if (found && !changed) toast(`${sticker('explore')}New quest nearby! Check the map.`);
+      if (found && !changed && !state.settings.quietNearby) toast(`${sticker('explore')}New quest nearby! Check the map.`);
     }
     if (changed || found) { save(); refreshQuests(); }
   });
@@ -239,6 +241,8 @@ function setSimulate(on) {
 function startMap() {
   mapReady = true;
   MapView.initMap($('#map'), pos, {
+    avatar: stickerSrc(avatarSticker()),
+    radius: COMPLETE_RADIUS_M,
     onTap: (p) => {
       if (selectedQuestId) { closeSheet(); return; }
       if (state.settings.simulate) setPosition({ ...p, acc: 5 }, { simulated: true });
@@ -325,8 +329,9 @@ function renderExploreFilters() {
   const all = allQuests(state);
   const km = kmOf(f.km);
   $('#ex-range').value = f.km;
-  $('#ex-km-label').textContent = km == null ? 'Any' : `${km} km`;
-  $('#ex-km').textContent = km == null ? 'Filters' : `${km} km`;
+  $('.ex-range-ticks').innerHTML = [500, 5000].map((m) => `<span>${fmtDist(m).replace('500 m', '0.5 km').replace('5.0 km', '5 km')}</span>`).join('') + '<span>Any</span>';
+  $('#ex-km-label').textContent = km == null ? 'Any' : fmtDist(km * 1000);
+  $('#ex-km').textContent = km == null ? 'Filters' : fmtDist(km * 1000);
   $('#ex-filter').classList.toggle('active', km != null || f.tiers.length > 0);
   $('#ex-tiers').innerHTML = TIERS.map(([id, label]) => `<button class="chip ${f.tiers.includes(id) ? 'active' : ''}" data-tier="${id}">${label}</button>`).join('');
   $$('#ex-tiers [data-tier]').forEach((b) => (b.onclick = () => {
@@ -520,7 +525,7 @@ const PHOTO_BONUS = { live: 0.5, device: 0.25 };
 
 async function completeQuest(q, withPhoto) {
   if (state.completed[q.id]) return;
-  if (!inRange(q)) { toast(`Get within ${COMPLETE_RADIUS_M} m of the pin first.`); return; }
+  if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return; }
   let shot = null;
   if (withPhoto) {
     shot = await openCamera({
@@ -622,21 +627,44 @@ function revealCard(card) {
   (root) => hydratePhotos(root), { look: `burst win r-${card.rarity}` });
 }
 
+// A card's details are on its back. The front waits behind it; a tap swaps them.
+function cardBackHTML(c) {
+  const r = rarityOf(c.rarity);
+  const nth = state.cards.filter((x) => x.ts < c.ts).length + 1;
+  const total = RARITIES.reduce((n, x) => n + x.weight, 0);
+  const rows = [['Found', new Date(c.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })],
+    ['Rarity', r.name], ['Earned', `${c.xp} XP`],
+    ...(c.photo || c.photoKey ? [['Photo bonus', `+${(c.photo === 'live' || c.live ? PHOTO_BONUS.live : PHOTO_BONUS.device) * 100}% XP`]] : []),
+    ['Quest', `${CATS[c.cat]?.label || 'Explore'}${c.tier === 'weekly' ? ', weekly' : ''}`], ['Your card', `Number ${nth}`]];
+  return `<div class="cb hue r-${c.rarity}"><div class="cb-frame">
+    <h2>${esc(c.title)}</h2>
+    <div class="cb-body">
+      ${c.lat != null ? `<div class="cb-map"><div data-still></div><img src="./icons/pins/${questSticker(c)}.svg" alt=""></div>` : ''}
+      <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <p>${c.rarity === 'common' ? 'More than half of all cards come out Common.' : `About 1 in ${Math.round(total / r.weight)} cards comes out ${r.name}.`}</p>
+    </div></div></div>`;
+}
+
 function showCard(c) {
   if (!c) return;
+  let clear = null;
   showModal(`
+    <button class="round-btn card-close" data-close aria-label="Close">${icon('close')}</button>
     <div class="card-view">
-      ${cardHTML(c, { cls: 'big', foot: true, tag: true, el: 'div' })}
-      <p class="muted">${CATS[c.cat]?.label || 'Quest'}${c.tier === 'weekly' ? ', weekly' : ''}. ${new Date(c.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
-      <div class="pills"><span class="pill">${sticker('star')}+${c.xp} XP</span>${photoTag(c)}</div>
-      <div class="modal-actions">
-        ${c.lat != null ? '<button class="btn ghost block" data-where>Show on map</button>' : ''}
-        <button class="btn dark block" data-close>Done</button>
-      </div>
-    </div>`, (root, close) => {
+      <button class="flip" data-flip aria-label="${esc(c.title)}. Flip the card">
+        <div class="flip-side front">${cardHTML(c, { cls: 'big', foot: true, tag: true, el: 'div' })}</div>
+        <div class="flip-side back">${cardBackHTML(c)}</div>
+      </button>
+    </div>
+    <p class="burst-text">Tap the card to flip it</p>
+    ${c.lat != null ? '<div class="burst-actions"><button class="btn dark block" data-where>Show on map</button></div>' : ''}`, (root, close) => {
     hydratePhotos(root);
-    root.querySelector('[data-where]')?.addEventListener('click', () => { close(); showScreen('map'); MapView.flyTo(c); });
-  });
+    const flip = $('[data-flip]', root);
+    flip.onclick = () => { flip.classList.toggle('to-front'); flip.classList.add('moving'); };
+    const still = $('[data-still]', root);
+    if (still) clear = MapView.stillMap(still, c);
+    $('[data-where]', root)?.addEventListener('click', () => { close(); showScreen('map'); MapView.flyTo(c); });
+  }, { look: `burst card-look r-${c.rarity}` }).then(() => clear?.());
 }
 
 // =============== Screens ===============
@@ -654,12 +682,14 @@ function showScreen(name) {
   $$('#tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.screen === name));
   if (name === 'map') MapView.resize();
   renderScreen();
+  social?.onScreen(name);
 }
 
 function renderHUD() {
   if (!state.player) return;
   const li = levelInfo(state.xp);
   $('#hud-avatar').innerHTML = sticker(avatarSticker());
+  MapView.setAvatar(stickerSrc(avatarSticker()));
   $('#hud-level').textContent = li.level;
   $('#hud-name').textContent = state.player.name;
   $('#hud-xpfill').style.width = `${(li.into / li.need) * 100}%`;
@@ -680,6 +710,7 @@ function renderQuests() {
     weekly: `This week’s places: ${themes(themesForWeek())}. Better cards too.`,
     global: 'Do these anywhere today. Good deeds count too.',
   }[questTab] + (quests.length ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
+  $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
     list.innerHTML = `<div class="empty">${sticker('explore')}${pos ? 'Finding quests near you…' : 'Waiting for your location…'}</div>`;
     return;
@@ -701,7 +732,7 @@ function renderCards() {
   const root = $('#cards-content');
   const total = state.cards.length;
   if (!total) {
-    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div><div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.</div>`;
+    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div>${social ? social.entry('cards') : ''}<div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.</div>`;
     return;
   }
   const showcase = cardsView === 'showcase';
@@ -721,6 +752,7 @@ function renderCards() {
     <div class="screen-head"><h1>${showcase ? 'Showcase' : 'All cards'}</h1><button class="link" data-view>${showcase ? `See all ${total}` : 'Showcase'}</button></div>
     ${showcase ? (deck.length ? `<div class="stage hue" id="stage"><div class="swipe" id="showcase">${deck.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div></div>` : none) : ''}
     ${chips}
+    ${showcase && social ? social.entry('cards') : ''}
     ${showcase
       ? `<h2>Latest</h2><div class="card-row">${state.cards.slice(0, 4).map((c) => cardHTML(c, { cls: 'mini' })).join('')}</div>`
       : cards.length ? `<div class="card-grid">${cards.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div>` : none}`;
@@ -763,6 +795,7 @@ function renderFeed() {
   const days_ = streak(state);
   const root = $('#feed-content');
   root.innerHTML = `
+    ${social ? social.entry('feed') : ''}
     <div class="screen-head"><h1>${journalMonth.toLocaleDateString(undefined, y === today.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}</h1>
       <div class="month-nav"><button class="round-btn" data-month="-1" aria-label="Previous month" ${canPrev ? '' : 'disabled'}>${icon('prev')}</button><button class="round-btn" data-month="1" aria-label="Next month" ${canNext ? '' : 'disabled'}>${icon('next')}</button></div></div>
     <div class="calendar">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(blanks)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}</div>
@@ -792,6 +825,38 @@ function playerCardHTML(li) {
   </div></div>`;
 }
 
+const dots = (n) => `<span class="dots">${Array.from({ length: SKILL_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+const medalPercent = (a) => (state.achievements[a.id] ? 100 : Math.min(99, Math.floor((a.count(state) / a.goal) * 100)));
+const medalHTML = (a) => `<span class="medal hue r-${a.hue} ${state.achievements[a.id] ? 'won' : ''}" style="--p:${medalPercent(a)}%"><i>${sticker(a.sticker)}</i></span>`;
+const toggle = (label, attr, on) => `<button class="switch ${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" aria-label="${label}" ${attr}></button>`;
+// A settings row shaped like a luggage tag. With attr, the whole tag is a button.
+const tag = (colour, title, sub, right, attr = '') => `<${attr ? 'button' : 'div'} class="tag" style="--c:${colour}" ${attr}><i></i><div class="row-main"><b>${title}</b><div class="row-sub">${sub}</div></div>${right}</${attr ? 'button' : 'div'}>`;
+
+const since = (ts) => new Date(ts).toLocaleDateString(undefined, new Date(ts).getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'short', year: 'numeric' });
+
+function showMedal(a) {
+  const won = state.achievements[a.id];
+  const walk = a.id.startsWith('walk');
+  const amount = (n) => (walk ? fmtDist(n) : n);
+  showModal(`<div class="center medal-view">${medalHTML(a)}<h2>${esc(a.name)}</h2><p class="muted">${esc(a.desc)}.</p>
+    <p class="muted">${won > 1e12 ? `Earned ${new Date(won).toLocaleDateString(undefined, { dateStyle: 'medium' })}` : won ? 'Earned' : a.goal > 1 ? `${amount(a.count(state))} of ${amount(a.goal)} so far` : 'Not earned yet'}</p>
+    <div class="modal-actions"><button class="btn dark block" data-close>Done</button></div></div>`);
+}
+
+function showSkill(id) {
+  const k = SKILLS[id];
+  const n = state.skillsSpent[id];
+  const can = skillPointsFree(state, levelInfo(state.xp).level) > 0 && n < SKILL_MAX;
+  showModal(`<div class="center skill-view">${sticker(k.sticker)}<h2>${k.name}</h2>${dots(n)}<p class="muted">${k.desc}</p>
+    <div class="modal-actions">${can ? '<button class="btn primary block" data-spend>Spend 1 point</button>' : `<p class="muted small">${n >= SKILL_MAX ? 'This path is complete.' : 'You get a point each time you level up.'}</p>`}<button class="btn ghost block" data-close>Close</button></div></div>`, (root, close) => {
+    root.querySelector('[data-spend]')?.addEventListener('click', () => {
+      state.skillsSpent[id]++;
+      addFeed(k.sticker, `Trained ${k.name} to ${state.skillsSpent[id]}`);
+      save(); close(); renderMe();
+    });
+  });
+}
+
 function renderMe() {
   if (!state.player) return;
   const li = levelInfo(state.xp);
@@ -802,19 +867,14 @@ function renderMe() {
   root.innerHTML = `
     ${playerCardHTML(li)}
 
-    <section class="group pad">
-      <div class="sec-head"><h2>Skill paths</h2><span class="${free > 0 ? 'hot' : ''}">${free > 0 ? `${free} point${free > 1 ? 's' : ''} to spend` : '1 point per level'}</span></div>
-      ${Object.entries(SKILLS).map(([id, s]) => {
-        const n = state.skillsSpent[id];
-        return `<div class="skill">${sticker(s.sticker)}
-          <div class="row-main"><div class="skill-top"><b>${s.name}</b><span>${n}/${SKILL_MAX}</span></div>
-            <div class="pips">${Array.from({ length: SKILL_MAX }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
-            <div class="row-sub">${s.desc}</div></div>
-          <button class="add" data-skill="${id}" aria-label="Add a point to ${s.name}" ${free > 0 && n < SKILL_MAX ? '' : 'disabled'}>${icon('plus')}</button></div>`;
-      }).join('')}
-    </section>
+    ${head('Skill paths', `<span class="${free > 0 ? 'hot' : ''}">${free > 0 ? `${free} point${free > 1 ? 's' : ''} to spend` : '1 point per level'}</span>`)}
+    <div class="skills">
+      ${Object.entries(SKILLS).map(([id, k]) => `<button class="skill" data-skill="${id}" aria-label="${k.name}, ${state.skillsSpent[id]} of ${SKILL_MAX}">${sticker(k.sticker)}<b>${k.name}</b>${dots(state.skillsSpent[id])}</button>`).join('')}
+    </div>
 
     <button class="group line tap" data-recap>${sticker('weekly')}<div class="row-main"><b>Your ${new Date().getFullYear()} recap</b><div class="row-sub">Your year in quests and cards</div></div>${icon('next')}</button>
+
+    ${social ? social.entry('me') : ''}
 
     ${head('Gear', 'Tap to wear')}
     <div class="tiles">
@@ -834,38 +894,55 @@ function renderMe() {
           ${n ? `<span class="count">${n}</span>` : ''}${sticker(it.sticker)}<b>${esc(it.name)}</b><span>${esc(it.desc)}</span></button>`;
       }).join('')}
     </div>
-    <p class="section-note">You find an item every ${DROP_EVERY_M} m you walk.${active.length ? ` ${active.join('. ')}.` : ''}</p>
+    <p class="section-note">You find an item every ${fmtDist(DROP_EVERY_M)} you walk.${active.length ? ` ${active.join('. ')}.` : ''}</p>
 
-    ${head('Achievements', `${Object.keys(state.achievements).length} of ${ACHIEVEMENTS.length}`)}
-    <div class="tiles">
-      ${ACHIEVEMENTS.map((a) => `<div class="tile ${state.achievements[a.id] ? '' : 'locked'}">${sticker(a.sticker)}<b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`).join('')}
+    ${head('Medals', `${Object.keys(state.achievements).length} of ${ACHIEVEMENTS.length}`)}
+    <div class="medals">
+      ${ACHIEVEMENTS.map((a) => `<button class="medal-item" data-medal="${a.id}">${medalHTML(a)}<b>${esc(a.name)}</b><span>${state.achievements[a.id] ? 'Earned' : `${medalPercent(a)}%`}</span></button>`).join('')}
     </div>
 
     ${head('Coming next')}
+    <p class="section-note coming-note">Tap one to try it early, with made-up players.</p>
     <div class="group">
-      ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings'], ['tab-cards', 'Trading', 'Swap cards with other players'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
-        .map(([n, t, d]) => `<div class="line">${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div></div>`).join('')}
+      ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP', 'parties'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings', 'league'], ['tab-cards', 'Trading', 'Swap cards with other players', 'offers'], ['tab-feed', 'Friends’ cards', 'See what your friends find', 'friends'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
+        .map(([n, t, d, page]) => {
+          const inside = `${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div>`;
+          return page ? `<button class="line tap" data-try="${page}">${inside}${icon('next')}</button>` : `<div class="line">${inside}</div>`;
+        }).join('')}
     </div>
 
     ${head('Settings')}
-    <div class="group">
-      <div class="line"><div class="row-main"><b>Test mode</b><div class="row-sub">Tap the map to move instead of using GPS</div></div>
-        <button class="switch ${state.settings.simulate ? 'on' : ''}" role="switch" aria-checked="${!!state.settings.simulate}" aria-label="Test mode" data-sim></button></div>
-      <div class="line"><div class="row-main"><b>Edit explorer</b><div class="row-sub">Change your name or companion</div></div>
-        <button class="btn small ghost" data-edit>Edit</button></div>
-      <div class="line"><div class="row-main"><b>Reset game</b><div class="row-sub">Deletes all progress and photos on this phone</div></div>
-        <button class="btn small ghost danger" data-reset>Reset</button></div>
+    <div class="bag">
+      <div class="bag-face">${sticker(avatarSticker())}</div>
+      <div class="row-main"><b>${esc(state.player.name)}</b><div>Exploring since ${since(state.player.createdAt)}</div></div>
+      <button class="btn small" data-edit>Edit</button>
+    </div>
+    <div class="tags">
+      ${tag('#2f7cf6', 'Quest nearby', 'Tell me while I’m walking', toggle('Quest nearby', 'data-nearby', !state.settings.quietNearby))}
+      ${tag('#8f8f9a', 'Test mode', 'Tap the map to move', toggle('Test mode', 'data-sim', state.settings.simulate))}
+      ${tag('#ffc833', 'Units', state.settings.miles ? 'Miles' : 'Kilometres', icon('next'), 'data-units')}
+      ${state.settings.preview ? tag('#2fae5b', 'Multiplayer preview', 'Made-up players', toggle('Multiplayer preview', 'data-preview', true)) : ''}
+      ${tag('#e5484d', 'Reset game', 'Deletes everything on this phone', icon('next'), 'data-reset')}
     </div>
     <p class="section-note">IRL Quests, build ${APP_BUILD}. Progress is saved on this phone only.</p>
   `;
-  $$('[data-skill]', root).forEach((b) => (b.onclick = () => {
-    const id = b.dataset.skill;
-    if (skillPointsFree(state, levelInfo(state.xp).level) > 0 && state.skillsSpent[id] < SKILL_MAX) {
-      state.skillsSpent[id]++;
-      addFeed(SKILLS[id].sticker, `Trained ${SKILLS[id].name} to ${state.skillsSpent[id]}`);
-      save(); renderMe();
-    }
+  $$('[data-skill]', root).forEach((b) => (b.onclick = () => showSkill(b.dataset.skill)));
+  $$('[data-medal]', root).forEach((b) => (b.onclick = () => showMedal(ACHIEVEMENTS.find((a) => a.id === b.dataset.medal))));
+  $$('[data-try]', root).forEach((b) => (b.onclick = async () => {
+    try { await startSocial(); } catch { toast('Couldn’t open that. Check your connection and try again.'); return; }
+    state.settings.preview = true;
+    save();
+    social.goTo(b.dataset.try);
   }));
+  const previewOff = root.querySelector('[data-preview]');
+  if (previewOff) previewOff.onclick = () => { state.settings.preview = false; saveState(state, true); location.reload(); };
+  root.querySelector('[data-nearby]').onclick = () => { state.settings.quietNearby = !state.settings.quietNearby; save(); renderMe(); };
+  root.querySelector('[data-units]').onclick = () => {
+    state.settings.miles = !state.settings.miles;
+    useMiles(state.settings.miles);
+    save(); renderMe(); renderHUD(); renderExploreFilters();
+    explore.sig = '';
+  };
   $$('[data-gear]', root).forEach((b) => (b.onclick = () => {
     const g = GEAR.find((x) => x.id === b.dataset.gear);
     if (state.equipped[g.slot] === g.id) delete state.equipped[g.slot]; else state.equipped[g.slot] = g.id;
@@ -965,8 +1042,24 @@ function bindUI() {
   });
 }
 
+// The social screens, with made-up players until there's a server.
+// On once someone taps one under "Coming next", or with ?preview=social in the address.
+async function startSocial() {
+  if (social) return;
+  const [{ createSocial }, { sampleSource }] = await Promise.all([import('./social.js'), import('./social-sample.js')]);
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/social.css' }));
+  social = createSocial(sampleSource(), {
+    quests: () => allQuests(state).filter((q) => q.lat != null && !state.completed[q.id]).sort(byDistance),
+    avatar: avatarSticker, showScreen, showModal, toast,
+  });
+  renderScreen();
+  social.onScreen(screen);
+}
+
 function boot() {
   bindUI();
+  const previewOn = state.settings.preview || new URLSearchParams(location.search).get('preview') === 'social';
+  if (previewOn) startSocial().catch((e) => console.warn('Social preview failed', e));
   if (!state.player) onboarding();
   else { renderHUD(); startGeolocation(); }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
