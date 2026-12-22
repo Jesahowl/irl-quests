@@ -39,15 +39,14 @@
 }
 
 /* ---------- Floating glass ---------- */
-#hud, .explore-btn, .fab, .gps-status, .ex-pill:not(.active), .ex-close, .toast, .duel-bar {
+.hud-chip, .explore-btn, .fab, .gps-status, .ex-pill:not(.active), .ex-close, .toast, .duel-bar {
   background: var(--glass); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
 }
-#hud { border-radius: 31px; padding-left: 10px; }
 .gps-status { border-radius: 18px; }
 .ex-panel, .modal-card { background: linear-gradient(160deg, rgba(250, 250, 255, .92), rgba(238, 240, 255, .84)); box-shadow: var(--rim), var(--shadow-l); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .ex-panel { border-radius: 28px; }
 .modal-card { border-radius: 34px; }
-.burst .modal-card { background: none; box-shadow: none; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.burst .modal-card, .welcome .modal-card { background: none; box-shadow: none; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* The tab bar floats above the bottom edge. */
 #tabbar {
@@ -58,9 +57,10 @@
 #tabbar .active { background: rgba(91, 76, 245, .15); color: #4335d6; }
 
 /* ---------- Panels on the wash ---------- */
-.stamps, .group, .near button, .road-pic, .skill, .tile:not(.on), .empty, .stat-row > div, .calendar, .tag, .party.party, .post.post, .offer-ask.offer-ask, .league.league {
+.stamps, .soon button, .rivals button, .group, .near button, .road-pic, .skill, .tile:not(.on), .empty, .stat-row > div, .calendar, .tag, .party.party, .post.post, .offer-ask.offer-ask, .league.league {
   background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09);
 }
+.shelf { background-image: linear-gradient(#a99cff, #7f6ff2), var(--glass-thin); background-size: 100% 13px, auto; background-color: transparent; background-repeat: no-repeat; box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .12); }
 .tile.on { background: rgba(255, 255, 255, .8); }
 .tile.locked { background: rgba(255, 255, 255, .34); }
 .stamps, .group, .calendar { border-radius: 24px; }
@@ -69,7 +69,6 @@
 .tick-in { border-radius: 22px; background: rgba(255, 255, 255, .76); }
 .tick { filter: drop-shadow(0 4px 9px rgba(50, 40, 120, .15)); }
 .tick.done .tick-stub { background: rgba(255, 255, 255, .5); border-left-color: #b3b3c4; }
-.rarities > :not(.active) { background: rgba(255, 255, 255, .6); box-shadow: var(--rim); }
 .tabs { border-radius: 23px; padding: 4px; background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09); }
 .tabs button { border-radius: 19px; height: 38px; }
 .tabs button.active { box-shadow: 0 2px 8px rgba(50, 40, 120, .2); }
@@ -85,13 +84,13 @@
 .btn, .pill, .offer-actions span { background: var(--glass); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .13); }
 .btn { border-radius: 27px; }
 /* Coloured glass: the colour with light along the top edge. */
-.btn.primary, .btn.dark, .btn.danger-fill, .qp-main, .bigq-foot i, .party .go, .ex-go, .ex-pill.active, .chip.active, .offer-actions [data-yes] span, .bag, .duel-score b {
+.btn.primary, .btn.dark, .btn.danger-fill, .qp-main, .bigq-foot i, .skill > i, .rival-go, .party .go, .ex-go, .ex-pill.active, .chip.active, .offer-actions [data-yes] span, .bag, .duel-score b {
   background: linear-gradient(170deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%) var(--tint, var(--accent));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .26), inset 0 1.5px 1.5px rgba(255, 255, 255, .5), 0 6px 18px rgba(50, 40, 120, .26);
 }
 .btn.dark, .ex-go { --tint: rgba(24, 19, 58, .88); }
 .btn.danger-fill { --tint: var(--bad); }
-.qp-main, .bigq-foot i, .party .go { --tint: var(--c); }
+.qp-main, .bigq-foot i, .skill > i, .rival-go, .party .go { --tint: var(--c); }
 .duel-score b + b { --tint: #8a4a22; }
 .bag { border-radius: 30px; }
 .bag .btn { background: rgba(255, 255, 255, .92); box-shadow: none; }
@@ -99,7 +98,7 @@
 .badge, .count { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .45); }
 
 /* ---------- Pop-ups ---------- */
-.modal:not(.burst) { background: rgba(58, 48, 120, .3); -webkit-backdrop-filter: blur(7px) saturate(1.2); backdrop-filter: blur(7px) saturate(1.2); }
+.modal:not(.burst):not(.welcome) { background: rgba(58, 48, 120, .3); -webkit-backdrop-filter: blur(7px) saturate(1.2); backdrop-filter: blur(7px) saturate(1.2); }
 .quest-pop, .modal.pop .modal-card { border-radius: 30px; padding: 8px; background: var(--glass); box-shadow: var(--rim), 0 12px 36px rgba(50, 40, 120, .28); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .qp-frame { border: 0; border-radius: 23px; background: rgba(255, 255, 255, .62); box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); }
 .qp-alt { background: rgba(255, 255, 255, .75); }

@@ -13,9 +13,9 @@ export function levelInfo(xp) {
 
 // ---------- Skills ----------
 export const SKILLS = {
-  explorer: { name: 'Explorer', sticker: 'boots', desc: '+15% walking XP and +10% item drop chance per point.' },
-  photographer: { name: 'Photographer', sticker: 'camera', desc: 'Better card odds per point when you add a photo.' },
-  socialite: { name: 'Socialite', sticker: 'deed', desc: '+15% XP from Local and Good-deed quests per point.' },
+  explorer: { name: 'Explorer', sticker: 'boots', colour: '#1c7a3e', short: 'More XP and items from walking', desc: '+15% walking XP and +10% item drop chance per point.' },
+  photographer: { name: 'Photographer', sticker: 'camera', colour: '#1f5fd0', short: 'Better cards when you add a photo', desc: 'Better card odds per point when you add a photo.' },
+  socialite: { name: 'Socialite', sticker: 'deed', colour: '#c2255c', short: 'More XP from Local and Good deeds', desc: '+15% XP from Local and Good-deed quests per point.' },
 };
 export const SKILL_MAX = 5;
 export function skillPointsTotal(level) { return level - 1; }

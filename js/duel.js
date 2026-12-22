@@ -88,7 +88,7 @@ export function createDuels(game) {
           <div class="duel-five">${mine.map((c) => `<div class="with-power" role="img" aria-label="${label(c)}">${mini(c)}${powerBadge(powerOf(c))}</div>`).join('')}</div>
         </section>
         <h2>Pick a rival</h2>
-        <div class="group">${rivals.map((r, i) => `<div class="line">${sticker(r.sticker)}<div class="row-main"><b>${r.name}</b><div class="row-sub">${r.level}, power ${teamPower(r.hand)}</div></div><button class="btn small primary" data-rival="${i}" aria-label="Duel ${r.name}">Duel</button></div>`).join('')}</div>
+        <div class="rivals">${rivals.map((r, i) => `<button class="hue" style="--c:${r.colour}" data-rival="${i}" aria-label="Duel ${r.name}, ${r.level}, power ${teamPower(r.hand)}"><span class="rival-pic">${sticker(r.sticker)}<em>${r.level}</em></span><b>${r.name}</b>Power ${teamPower(r.hand)}<span class="rival-go">Duel</span></button>`).join('')}</div>
         <h2>How it works</h2>
         <div class="group pad duel-how">
           <p>Put one card on each place:</p>

@@ -52,9 +52,9 @@ export function scoreOf(a, b, ids = IDS) {
 // ---------- Rivals ----------
 // strength: their team's power next to yours. slip: how much guesswork goes into where they put their cards.
 export const RIVALS = [
-  { id: 'pip', name: 'Pip', sticker: 'penguin', level: 'Easy', strength: 0.88, slip: 14 },
-  { id: 'hoot', name: 'Professor Hoot', sticker: 'owl', level: 'Even match', strength: 1, slip: 3 },
-  { id: 'stripes', name: 'Stripes', sticker: 'tiger', level: 'Hard', strength: 1.12, slip: 0 },
+  { id: 'pip', name: 'Pip', sticker: 'penguin', colour: '#1c7a3e', level: 'Easy', strength: 0.88, slip: 14 },
+  { id: 'hoot', name: 'Professor Hoot', sticker: 'owl', colour: '#1f5fd0', level: 'Even match', strength: 1, slip: 3 },
+  { id: 'stripes', name: 'Stripes', sticker: 'tiger', colour: '#b3261e', level: 'Hard', strength: 1.12, slip: 0 },
 ];
 const RIVAL_CARDS = [
   ['nature', 'Leaf hunt'], ['view', 'Hilltop view'], ['beach', 'Beach day'], ['dogs', 'Dog park'], ['zoo', 'Zoo day'],
