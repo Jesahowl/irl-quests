@@ -3,7 +3,7 @@
 
 import { PLACE_STICKERS, questSticker } from './looks.js';
 import { offset, haversine } from './util.js';
-import { clearDay, addTrees, PITCH } from './map-style.js';
+import { townStyle, addTrees, PITCH } from './map-style.js';
 
 // icons/pins has the map versions of the place stickers, whose artwork touches the ground at y = 67 of 72.
 const pinSrc = (name) => `./icons/pins/${name}.svg`;
@@ -23,6 +23,8 @@ const RASTER_STYLE = {
 };
 
 let map = null;
+let base = null; // the provider's own style, kept for switching between day and night
+let night = false;
 let meMarker = null;
 let questMarkers = new Map();
 let following = true;
@@ -38,10 +40,11 @@ const loadLibrary = () => Promise.all([
   load('script', { src: 'vendor/maplibre/maplibre-gl.js' }),
 ]);
 
-export async function initMap(container, center, { onTap, avatar, radius } = {}) {
+export async function initMap(container, center, { onTap, avatar, radius, dark = false } = {}) {
+  night = dark;
   onMapTap = onTap;
   reach = { m: radius, at: center };
-  const [style] = await Promise.all([fetch(VECTOR_STYLE).then((r) => r.json()).then(clearDay).catch(() => RASTER_STYLE), loadLibrary()]);
+  const [style] = await Promise.all([fetch(VECTOR_STYLE).then((r) => r.json()).then((s) => { base = s; return townStyle(s, night); }).catch(() => RASTER_STYLE), loadLibrary()]);
   map = new maplibregl.Map({
     container,
     style,
@@ -53,7 +56,7 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x screens draw over twice the pixels for little visible gain
     refreshExpiredTiles: false,
   });
-  map.on('style.load', () => { addTrees(map); drawReach(); drawTrail(); });
+  map.on('style.load', () => { addTrees(map, night); drawReach(); drawTrail(); });
   map.on('zoom', () => map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 14.4)); // labels would pile up
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
@@ -63,6 +66,13 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
   el.innerHTML = `<img src="${avatar}" alt="You" draggable="false">`;
   meMarker = new maplibregl.Marker({ element: el }).setLngLat([center.lng, center.lat]).addTo(map);
   return map;
+}
+
+// Swaps the map's colours for day or night. Pins stay where they are.
+export function setNight(dark) {
+  if (!map || !base || dark === night) return;
+  night = dark;
+  map.setStyle(townStyle(base, night), { diff: false }); // drawn afresh, so the circle and trail go back on top
 }
 
 // The hat your companion wears, or none.
@@ -112,8 +122,8 @@ function reachShape() {
 function drawReach() {
   if (map.getSource('reach')) return;
   map.addSource('reach', { type: 'geojson', data: reachShape() });
-  map.addLayer({ id: 'reach-fill', type: 'fill', source: 'reach', paint: { 'fill-color': '#5b4cf5', 'fill-opacity': 0.14 } });
-  map.addLayer({ id: 'reach-line', type: 'line', source: 'reach', paint: { 'line-color': '#5b4cf5', 'line-width': 2.5, 'line-dasharray': [2.4, 1.6] } });
+  map.addLayer({ id: 'reach-fill', type: 'fill', source: 'reach', paint: { 'fill-color': night ? '#a79dff' : '#5b4cf5', 'fill-opacity': night ? 0.24 : 0.14 } });
+  map.addLayer({ id: 'reach-line', type: 'line', source: 'reach', paint: { 'line-color': night ? '#c9c2ff' : '#5b4cf5', 'line-width': 2.5, 'line-dasharray': [2.4, 1.6] } });
 }
 
 // ---------- A treasure trail: the stops you've found, and the circle to search for the next ----------
@@ -164,7 +174,7 @@ export function stillMap(container, p) {
   delete style.sources.trail;
   const still = new maplibregl.Map({ container, style, center: [p.lng, p.lat], zoom: 15.2, interactive: false, attributionControl: { compact: true }, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
   still.setPadding({ top: 40 }); // the pin stands above the spot, so the spot sits a little below the middle
-  still.on('style.load', () => addTrees(still));
+  still.on('style.load', () => addTrees(still, night));
   return () => still.remove();
 }
 

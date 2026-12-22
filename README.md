@@ -17,6 +17,11 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 - **Duels** (Cards): put three of your five team cards on the Wild, Smart and Fun places against a computer rival, and win more places than they do. Winning earns 15 XP, up to 3 times a day, and you never lose a card.
 - **Treasure trails** (`js/trail.js`): one a week. Four stops picked from places near you, each found from a riddle, a distance and a search circle. The last stop has a chest with coins, an item and a Rare card or better.
 - **Sky quests** (`js/sky.js`): quests that open with the weather, at sunrise, at sunset and at night. Sun times are worked out on the phone. Weather comes from [Open-Meteo](https://open-meteo.com/) (free for non-commercial use), which is sent your position rounded to about 10 km. None open in a storm.
+- **Card sets** (`js/sets.js`, `js/collection.js`): eight sets of five places. Finishing one wins coins or a hat.
+- **Combining cards**: three cards of one rarity and 40 coins turn the one you keep a step rarer. The other two move to `state.spent`, so they still count for sets, medals and the journal.
+- **Companions** (`js/companion.js`): each one grows from cub to explorer (15 km) to champion (40 km) as you walk with it, and starts finding extra items.
+- **Daily chest** (`js/daily-chest.js`): opens after four daily quests, with 25 coins and an item.
+- **Night map** (`js/map-style.js`): the map goes dark after sunset. It can be turned off in Settings.
 - **Coins** (`js/coins.js`): 10 for a daily quest, 40 weekly, 5 anywhere, 5 for each day of your streak and 50 every seventh day, plus 5, 10 or 20 for beating a rival. Only earned by playing. The **shop** (`js/shop.js`) sells hats, companions, card backs, a leaf trail, potions and streak savers, which cover a day you miss.
 - **Duel prizes**: the third win of the day opens a chest with an item in it, and five wins against a rival earn a prize you can't buy.
 - **XP and levels**, **gear** unlocked by level (equip it on your avatar), **skill paths** (Explorer, Collector, Socialite).

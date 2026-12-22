@@ -75,9 +75,15 @@ export function skyNow(state, pos, now = Date.now()) {
   const kind = w && !rough ? WEATHER.find((k) => k.fits(w)) : null;
   return {
     weather: w, rough, kind,
-    night: !!sun.sunset && (now > sun.sunset + 25 * MIN || now < sun.sunrise - 30 * MIN),
+    night: isDark(pos, now),
     times: TIMES.map((t) => { const span = t.window(sun); return span && { id: t.id, name: t.name, from: span[0], to: span[1], open: now >= span[0] && now < span[1], over: now >= span[1] }; }).filter(Boolean),
   };
+}
+
+// After dark, for the map: from when the sunset quests close until the sunrise ones open.
+export function isDark(pos, now = Date.now()) {
+  const sun = sunTimes(pos.lat, pos.lng, new Date(now));
+  return !!sun.sunset && (now > sun.sunset + 25 * MIN || now < sun.sunrise - 30 * MIN);
 }
 
 // Adds the quests that are open right now to today's set. Returns the new ones.

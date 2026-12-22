@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/shop.css" />
   <link rel="stylesheet" href="css/trail.css" />
+  <link rel="stylesheet" href="css/collection.css" />
   <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
   <link rel="modulepreload" href="js/main.js" />
   <link rel="modulepreload" href="js/looks.js" />
@@ -29,6 +30,11 @@
   <link rel="modulepreload" href="js/shop.js" />
   <link rel="modulepreload" href="js/sky.js" />
   <link rel="modulepreload" href="js/trail.js" />
+  <link rel="modulepreload" href="js/page.js" />
+  <link rel="modulepreload" href="js/sets.js" />
+  <link rel="modulepreload" href="js/collection.js" />
+  <link rel="modulepreload" href="js/companion.js" />
+  <link rel="modulepreload" href="js/daily-chest.js" />
   <link rel="modulepreload" href="js/map.js" />
   <link rel="modulepreload" href="js/map-style.js" />
   <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
@@ -126,6 +132,9 @@
 
   <!-- The shop -->
   <div id="shop" class="overlay shop hidden" role="dialog" aria-modal="true" aria-label="Shop"></div>
+
+  <!-- Card sets, combining cards and your companion -->
+  <div id="page" class="overlay page hidden" role="dialog" aria-modal="true"></div>
 
   <!-- Generic modal -->
   <div id="modal" class="overlay modal hidden" role="dialog" aria-modal="true">
