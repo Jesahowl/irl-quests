@@ -10,7 +10,7 @@ import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.8'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.9'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -112,15 +112,30 @@ function onLevelUp(L) {
   }, { look: 'burst', style: '--c:var(--accent)' });
 }
 
-function checkAchievements() {
+// celebrate: show new medals full screen (after a quest). Otherwise a small note, so walking isn't interrupted.
+function checkAchievements({ celebrate = false } = {}) {
+  const won = [];
   for (const a of ACHIEVEMENTS) {
     if (!state.achievements[a.id] && a.count(state) >= a.goal) {
       state.achievements[a.id] = Date.now();
       addFeed(a.sticker, `Earned the ${a.name} medal`);
-      toast(`${sticker(a.sticker)}<span>New medal: <b>${esc(a.name)}</b></span>`);
-      gainXP(25);
+      won.push(a);
     }
   }
+  if (!won.length) return;
+  if (celebrate) showMedals(won);
+  else won.forEach((a) => toast(`${sticker(a.sticker)}<span>New medal: <b>${esc(a.name)}</b></span>`));
+  gainXP(25 * won.length);
+}
+
+function showMedals(won) {
+  const [first] = won;
+  showModal(`${confetti()}
+    <h1 class="burst-title">${won.length === 1 ? 'New medal!' : `${won.length} new medals!`}</h1>
+    <div class="burst-main"><div class="won-medals ${won.length === 1 ? 'one' : won.length > 4 ? 'many' : ''}">${won.map((a, i) => `<div class="medal-item" style="--i:${i}">${medalHTML(a)}<b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>`).join('')}</div></div>
+    <div class="pills"><span class="pill">${sticker('star')}+${25 * won.length} XP</span></div>
+    <div class="burst-actions"><button class="btn dark block" data-close>Nice!</button></div>`,
+  null, { look: `burst r-${first.hue}` });
 }
 
 // =============== Location ===============
@@ -567,6 +582,7 @@ async function completeQuest(q, withPhoto) {
   };
   state.cards.unshift(card);
   state.completed[q.id] = Date.now();
+  freshStamp = q.id;
   const today = dayKey();
   if (!state.activeDays.includes(today)) state.activeDays.push(today);
   addFeed(questSticker(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
@@ -575,8 +591,9 @@ async function completeQuest(q, withPhoto) {
   closeSheet();
   refreshQuests();
   await revealCard(card);
+  checkAchievements({ celebrate: true }); // before the level-up, whose button leaves for Me
   gainXP(xp);
-  checkAchievements();
+  checkAchievements(); // medals for reaching a level
   save(true);
   renderScreen();
 }
@@ -614,6 +631,15 @@ function confetti() {
   return `<div class="confetti" aria-hidden="true">${spots.map(([x, y], i) => `<i style="left:${x}%;top:${y}%;--i:${i}"></i>`).join('')}</div>`;
 }
 
+// The level bar on the win screen, filling from where it was to where this quest takes it.
+function levelBar(gained) {
+  const from = levelInfo(state.xp);
+  const to = levelInfo(state.xp + gained);
+  const up = to.level > from.level;
+  return `<div class="win-level"><div><b>Level ${from.level}</b><span>${up ? `Level ${to.level} reached!` : `${to.need - to.into} XP to level ${to.level + 1}`}</span></div>
+    <div class="xpbar"><div class="xpbar-fill" style="--from:${(from.into / from.need) * 100}%;width:${up ? 100 : (to.into / to.need) * 100}%"></div></div></div>`;
+}
+
 // The win: the card rises out of a torn pack.
 function revealCard(card) {
   const days = streak(state);
@@ -630,6 +656,7 @@ function revealCard(card) {
       <span class="pill">${sticker('flame')}${days} day${days === 1 ? '' : 's'}</span>
       ${photoTag(card)}
     </div>
+    ${levelBar(card.xp)}
     <div class="burst-actions"><button class="btn dark block" data-close>Add to my cards</button></div>`,
   (root) => hydratePhotos(root), { look: `burst win r-${card.rarity}` });
 }
@@ -712,6 +739,7 @@ function renderHUD() {
   $('#hud-walk').textContent = fmtDist(state.walk.day === dayKey() ? state.walk.todayM : 0);
 }
 
+let freshStamp = null; // the quest just finished: its stamp lands the next time the strip is seen
 const listNames = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 function renderQuests() {
   $$('#quest-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === questTab));
@@ -726,7 +754,8 @@ function renderQuests() {
     weekly: `This week’s places: ${themes(themesForWeek())}. Better cards too.`,
     global: 'Do these anywhere today. Good deeds count too.',
   }[questTab] + (quests.length && !strip ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
-  $('#quest-progress').innerHTML = strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id] })).sort((a, b) => b.done - a.done)) : '';
+  $('#quest-progress').innerHTML = strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id], fresh: freshStamp === q.id })).sort((a, b) => b.done - a.done)) : '';
+  if (strip) freshStamp = null;
   $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
     list.innerHTML = `<div class="empty">${sticker('explore')}${pos ? 'Finding quests near you…' : 'Waiting for your location…'}</div>`;
@@ -805,11 +834,15 @@ function renderFeed() {
   const canNext = y < today.getFullYear() || m < today.getMonth();
   const blanks = (journalMonth.getDay() + 6) % 7; // weeks start on Monday
   const days = new Date(y, m + 1, 0).getDate();
+  // Days in a row with a quest are joined by a band.
+  const active = (d) => d >= 1 && d <= days && !!byDay[dayKey(new Date(y, m, d))];
   const cell = (d) => {
     const key = dayKey(new Date(y, m, d));
+    const col = (blanks + d - 1) % 7;
+    const run = active(d) ? `${col && active(d - 1) ? 'run-l' : ''} ${col < 6 && active(d + 1) ? 'run-r' : ''}` : '';
     const best = byDay[key]?.slice().sort(bestFirst)[0];
     const n = byDay[key]?.length || 0;
-    return `<button class="day ${best ? 'has' : ''} ${key === journalDay ? 'on' : ''} ${key === dayKey(today) ? 'today' : ''}" data-day="${key}" ${key > dayKey(today) ? 'disabled' : ''} aria-label="${d}, ${n} quest${n === 1 ? '' : 's'}">${best ? sticker(questSticker(best)) : ''}<span>${d}</span></button>`;
+    return `<button class="day ${run} ${best ? 'has' : ''} ${key === journalDay ? 'on' : ''} ${key === dayKey(today) ? 'today' : ''}" data-day="${key}" ${key > dayKey(today) ? 'disabled' : ''} aria-label="${d}, ${n} quest${n === 1 ? '' : 's'}">${best ? sticker(questSticker(best)) : ''}<span>${d}</span></button>`;
   };
   const stat = (name, value, label) => `<div>${sticker(name)}<div><b>${value}</b>${label}</div></div>`;
   const days_ = streak(state);

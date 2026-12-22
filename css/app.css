@@ -189,6 +189,10 @@ h3, p { margin: 0; }
 .stamps-row .got .stk { opacity: 1; }
 .stamps-row .ico { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; padding: 3px; border-radius: 50%; background: var(--good); color: #fff; stroke-width: 4; }
 
+.stamps-row .fresh { animation: stampIn .5s .25s cubic-bezier(.3, 0, .3, 1.4) backwards; }
+.stamps-row .fresh .ico { animation: pop .3s .7s cubic-bezier(.2, .9, .3, 1.6) backwards; }
+@keyframes stampIn { from { transform: scale(2.4) rotate(-24deg); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } }
+
 /* ---------- Grouped rows ---------- */
 .group { display: block; width: 100%; background: #fff; border-radius: 20px; text-align: left; }
 .line { display: flex; align-items: center; gap: 11px; padding: 10px 14px 10px 10px; font-size: 16px; line-height: 20px; }
@@ -347,6 +351,10 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .calendar { background: #fff; border-radius: 22px; padding: 12px 10px; margin-top: 6px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar > span { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
 .day { height: 54px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 16px; line-height: 14px; font-weight: 500; color: #4a4a54; }
+.day.has { position: relative; z-index: 0; }
+.day.run-l::before, .day.run-r::after { content: ''; position: absolute; z-index: -1; top: 7px; height: 26px; background: #ffe3b8; }
+.day.run-l::before { left: -2px; right: 50%; }
+.day.run-r::after { right: -2px; left: 50%; }
 .day:disabled { color: #a0a0aa; }
 .day.has { font-size: 12px; font-weight: 700; color: var(--text); }
 .day .stk { width: 36px; height: 36px; }
@@ -516,6 +524,29 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .confetti i:nth-child(5n) { background: #a23cf0; }
 @keyframes drop { from { transform: translateY(-120px) rotate(0); opacity: 0; } }
 
+/* The level bar on the win screen */
+.win-level { position: relative; width: min(300px, 100%); margin-top: 16px; font-size: 14px; line-height: 18px; font-weight: 700; }
+.win-level > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.win-level span { color: color-mix(in srgb, var(--c) 60%, #000); }
+.win-level .xpbar { height: 12px; border-radius: 6px; background: #fff; }
+.win-level .xpbar-fill { border-radius: 6px; background: var(--c); animation: levelFill .9s 1.1s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes levelFill { from { width: var(--from); } }
+
+/* New medals */
+.won-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 18px; }
+.won-medals .medal-item { width: 124px; text-align: center; font-size: 14px; color: #44424f; animation: pop .5s calc(.2s + var(--i) * .16s) cubic-bezier(.2, .9, .3, 1.5) backwards; }
+.won-medals .medal-item b { font-size: 16px; line-height: 20px; margin: 12px 0 2px; }
+.won-medals .medal { zoom: 1.15; }
+.won-medals.one .medal-item { width: 260px; font-size: 17px; line-height: 22px; }
+.won-medals.one .medal { zoom: 2; }
+.won-medals.one b { font-size: 26px; line-height: 32px; margin: 22px 0 4px; }
+
+.won-medals.many { gap: 14px 6px; }
+.won-medals.many .medal-item { width: 94px; }
+.won-medals.many .medal-item b { font-size: 14px; line-height: 17px; margin-top: 8px; }
+.won-medals.many .medal-item span:last-child { display: none; }
+.won-medals.many .medal { zoom: .88; }
+
 /* The torn pack covers the bottom of the card, which slides up out of it. */
 .pack { position: relative; width: min(300px, 78vw, 44dvh); display: flex; flex-direction: column; align-items: center; }
 .pack-window { padding: 0 40px; margin: 0 -40px; clip-path: inset(-60px 0 -2px); }
@@ -577,6 +608,9 @@ input[type=text] { width: 100%; height: 50px; border-radius: 16px; border: 0; pa
 @media (max-height: 640px) {
   .burst .tc.big { width: min(272px, 62vw, 34dvh); }
   .burst-main { padding: 10px 0; }
+  .win .tc.big { width: min(272px, 58vw, 31dvh); }
+  .win-level { margin-top: 10px; }
+  .win .burst-actions { margin-top: 12px; }
   .explore .swipe { --w: 184px; }
   .explore .tc { --art: 46cqw; }
   .explore .tc-art:not(.tc-photo) .stk { width: 38cqw; height: 38cqw; }
