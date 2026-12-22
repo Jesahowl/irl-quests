@@ -1,8 +1,9 @@
-// Map view: MapLibre GL with OpenFreeMap vector tiles (clean, Apple Maps-like),
+// Map view: MapLibre GL with OpenFreeMap vector tiles drawn in our own colours (js/map-style.js),
 // falling back to CARTO Voyager raster tiles if the vector style can't load.
 
 import { PLACE_STICKERS, questSticker } from './looks.js';
 import { offset } from './util.js';
+import { clearDay, addTrees, PITCH } from './map-style.js';
 
 // icons/pins has the map versions of the place stickers, whose artwork touches the ground at y = 67 of 72.
 const pinSrc = (name) => `./icons/pins/${name}.svg`;
@@ -40,27 +41,19 @@ const loadLibrary = () => Promise.all([
 export async function initMap(container, center, { onTap, avatar, radius } = {}) {
   onMapTap = onTap;
   reach = { m: radius, at: center };
-  await loadLibrary();
+  const [style] = await Promise.all([fetch(VECTOR_STYLE).then((r) => r.json()).then(clearDay).catch(() => RASTER_STYLE), loadLibrary()]);
   map = new maplibregl.Map({
     container,
-    style: VECTOR_STYLE,
+    style,
     center: [center.lng, center.lat],
     zoom: 15.5,
-    pitch: 35,
+    pitch: PITCH,
     attributionControl: { compact: true },
     dragRotate: true,
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x screens draw over twice the pixels for little visible gain
     refreshExpiredTiles: false,
   });
-  let fellBack = false;
-  map.on('error', (e) => {
-    // If the vector style itself fails (offline / blocked), switch to raster once.
-    if (!fellBack && !map.isStyleLoaded() && String(e?.error?.message || '').match(/style|fetch|Failed/i)) {
-      fellBack = true;
-      map.setStyle(RASTER_STYLE);
-    }
-  });
-  map.on('style.load', () => { hideBusStops(); warmPaper(); drawReach(); });
+  map.on('style.load', () => { addTrees(map); drawReach(); });
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
 
@@ -74,33 +67,6 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
 export function setAvatar(src) {
   const img = meMarker?.getElement().firstElementChild;
   if (img && img.getAttribute('src') !== src) img.src = src;
-}
-
-// ---------- Warm paper colours ----------
-// Recolours the style's own layers by what they draw, so roads, parks and water keep all their detail.
-const PAPER = { land: '#f6efdf', block: '#fbf7ec', homes: 'rgba(251, 247, 236, .5)', edge: '#e6dabf', civic: '#f3e8d0', park: '#bfe5a4', pitch: '#cdeab4', sand: '#f7e6b0', water: '#9ed8f5', road: '#ffffff', main: '#ffe9b8', rail: '#d3c9b4' };
-function paperColour(layer) {
-  const { id, type } = layer;
-  if (type === 'background') return PAPER.land;
-  switch (layer['source-layer']) {
-    case 'water': case 'waterway': return PAPER.water;
-    case 'park': return PAPER.park;
-    case 'landcover': return /sand/.test(id) ? PAPER.sand : /ice/.test(id) ? null : PAPER.park;
-    case 'landuse': return /pitch|track/.test(id) ? PAPER.pitch : /cemetery/.test(id) ? PAPER.park : /residential/.test(id) ? PAPER.homes : PAPER.civic;
-    case 'building': return PAPER.block;
-    case 'transportation': return /casing/.test(id) ? PAPER.edge : /rail/.test(id) ? PAPER.rail : /motorway|trunk|primary/.test(id) ? PAPER.main : PAPER.road;
-    default: return null;
-  }
-}
-const COLOUR_OF = { background: 'background-color', fill: 'fill-color', line: 'line-color', 'fill-extrusion': 'fill-extrusion-color' };
-function warmPaper() {
-  for (const layer of map.getStyle()?.layers || []) {
-    const prop = COLOUR_OF[layer.type];
-    const colour = prop && paperColour(layer);
-    if (!colour || layer.paint?.['fill-pattern'] || layer.paint?.['line-pattern']) continue;
-    map.setPaintProperty(layer.id, prop, colour);
-    if (layer.type === 'fill' && layer['source-layer'] === 'building') map.setPaintProperty(layer.id, 'fill-outline-color', PAPER.edge);
-  }
 }
 
 // ---------- The dashed circle: how close a quest must be to check in ----------
@@ -123,34 +89,8 @@ export function stillMap(container, p) {
   delete style.sources.reach;
   const still = new maplibregl.Map({ container, style, center: [p.lng, p.lat], zoom: 15.2, interactive: false, attributionControl: { compact: true }, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
   still.setPadding({ top: 40 }); // the pin stands above the spot, so the spot sits a little below the middle
+  still.on('style.load', () => addTrees(still));
   return () => still.remove();
-}
-
-// ---------- Hide bus stops ----------
-// OpenMapTiles puts bus stops in the "poi" source layer with class "bus"
-// (subclass bus_stop / bus_station). Add an exclusion to every layer that draws it.
-const LEGACY_OPS = new Set(['==', '!=', '<', '>', '<=', '>=', 'in', '!in', 'has', '!has', 'all', 'any', 'none']);
-function isLegacyFilter(f) {
-  if (!Array.isArray(f) || !LEGACY_OPS.has(f[0])) return false;
-  if (['all', 'any', 'none'].includes(f[0])) return f.slice(1).every(isLegacyFilter);
-  return typeof f[1] === 'string';
-}
-function hideBusStops() {
-  const style = map.getStyle();
-  for (const layer of style?.layers || []) {
-    if (layer['source-layer'] !== 'poi') continue;
-    const existing = map.getFilter(layer.id);
-    let filter;
-    if (existing && isLegacyFilter(existing)) {
-      filter = ['all', existing, ['!=', 'class', 'bus'], ['!in', 'subclass', 'bus_stop', 'bus_station']];
-    } else {
-      const noBus = ['all',
-        ['!=', ['get', 'class'], 'bus'],
-        ['!', ['in', ['get', 'subclass'], ['literal', ['bus_stop', 'bus_station']]]]];
-      filter = existing ? ['all', existing, noBus] : noBus;
-    }
-    map.setFilter(layer.id, filter);
-  }
 }
 
 export function setMe(pos) {
@@ -167,7 +107,7 @@ export function setMe(pos) {
 
 export function recenter(pos) {
   following = true;
-  if (map && pos) map.flyTo({ center: [pos.lng, pos.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: 35, duration: 800 });
+  if (map && pos) map.flyTo({ center: [pos.lng, pos.lat], zoom: Math.max(map.getZoom(), 15.5), pitch: PITCH, duration: 800 });
 }
 
 export function flyTo(p) {
