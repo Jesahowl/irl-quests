@@ -12,6 +12,7 @@ export const CATS = {
   animal: { label: 'Animals', icon: '🐾', color: '#a0522d', deep: '#8a4518' },
   mystery: { label: 'Mystery', icon: '❓', color: '#a23cf0', deep: '#6d28c9' },
   deed: { label: 'Good deed', icon: '💛', color: '#e5484d', deep: '#c12f38' },
+  sky: { label: 'Sky', icon: '⛅', color: '#0a84c6', deep: '#0a5c94' },
   photo: { label: 'Spot it', icon: '🔎', color: '#5b4cf5', deep: '#4a3be0' },
 };
 
@@ -200,7 +201,7 @@ async function fetchPOIs(center, radius) {
   }
 }
 
-function poiToQuest(rng, poi) {
+export function poiToQuest(rng, poi) {
   const pl = placeFor(poi.tags);
   if (!pl) return null;
   const name = poi.tags.name || pl.fallback;
@@ -333,7 +334,8 @@ export async function ensureQuests(state, pos) {
 }
 
 export function allQuests(state) {
-  const d = state.anchors['day:' + dayKey()]?.quests || [];
+  // Sky quests close when the weather or the hour moves on, unless you finished them.
+  const d = (state.anchors['day:' + dayKey()]?.quests || []).filter((q) => !q.until || q.until > Date.now() || state.completed[q.id]);
   const w = state.anchors['week:' + weekKey()]?.quests || [];
   return [...d, ...w];
 }

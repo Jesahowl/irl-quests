@@ -20,6 +20,8 @@ export function defaultState() {
     owned: [], // things from the shop and prizes from rivals, by id
     wear: {}, // 'hat' | 'back' | 'trail' -> id
     savers: 0, // streak savers held
+    trail: null, // the treasure trail you're on, or the last one (see trail.js)
+    weather: null, // the last reading (see sky.js)
     savedDays: [], // days a saver covered
     luckyCharm: 0, // pending rarity boosts
     duel: { team: null, day: '', prizes: 0, played: 0, wins: 0, beaten: {} }, // beaten: wins against each rival. team: card ids, or null for your strongest

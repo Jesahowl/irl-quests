@@ -9,6 +9,7 @@ export const PLACE_STICKERS = {
   explore: 'Explore', nature: 'Nature', local: 'Local', mystery: 'Mystery', deed: 'Good deed', weekly: 'Weekly',
   beach: 'Beach', playground: 'Playground', skate: 'Skate park', museum: 'Museum', food: 'Food', cinema: 'Cinema',
   arcade: 'Arcade', bowling: 'Bowling', sport: 'Sport', dogs: 'Dog park', zoo: 'Zoo', bookbox: 'Street library',
+  magnifier: 'Spot it', chest: 'Treasure trail', rain: 'Rain', sun: 'Sun', cloud: 'Cloud', wind: 'Wind', fog: 'Fog', snow: 'Snow', sunrise: 'Sunrise', sunset: 'Sunset', moon: 'Night',
   art: 'Art', history: 'History', view: 'View', library: 'Library',
 };
 // A quest can name its sticker in q.pin; otherwise its category decides.

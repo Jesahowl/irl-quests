@@ -1,0 +1,60 @@
+/* Treasure trails, and the sky strip for weather and time quests. */
+#quest-special:not(:empty) { margin-bottom: 14px; }
+
+/* ---------- Treasure trail ---------- */
+.trail-card { position: relative; display: block; width: 100%; padding: 16px 18px; border-radius: 28px; overflow: hidden; text-align: left; color: #4a2700; background: radial-gradient(circle at 86% 38%, #fff3c4 0 14%, transparent 46%), linear-gradient(150deg, #ffe08a, #ffbf47 60%, #ff9f43); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), 0 10px 24px rgba(180, 100, 0, .22); }
+button.trail-card { transition: transform .16s cubic-bezier(.2, .8, .3, 1.3); }
+button.trail-card:active { transform: scale(.98); }
+.trail-card b { display: block; font: 800 22px/26px var(--rounded); }
+.trail-card p { width: 62%; margin: 3px 0 12px; font-size: 15px; line-height: 20px; font-weight: 600; }
+.trail-chest { position: absolute; right: 10px; top: 4px; width: 106px; height: 106px; filter: drop-shadow(0 8px 7px rgba(90, 45, 0, .3)); }
+.trail-go { display: grid; place-items: center; height: 46px; margin-top: 14px; border-radius: 23px; font-size: 17px; font-weight: 700; color: #fff; background: #8a4b00; }
+.trail-steps { position: relative; display: flex; justify-content: space-between; align-items: center; }
+.trail-steps::before { content: ''; position: absolute; left: 20px; right: 20px; top: 50%; border-top: 3px dotted #a8690f; }
+.trail-steps i { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font: 800 17px/1 var(--rounded); color: #7a4300; background: #fff6da; box-shadow: 0 2px 5px rgba(120, 70, 0, .22); }
+.trail-steps i.got { color: #fff; background: #1c7a3e; }
+.trail-steps i.next { box-shadow: 0 0 0 3px #8a4b00; }
+.trail-steps .ico { width: 20px; height: 20px; }
+.trail-steps .stk { width: 28px; height: 28px; }
+
+.trail-clue { display: flex; flex-direction: column; align-items: center; padding: 16px 20px 14px; text-align: center; background: repeating-conic-gradient(from 6deg at 50% 40%, #ffe7a6 0 11deg, #ffdc85 11deg 22deg); }
+.trail-clue .stk { width: 104px; height: 104px; filter: drop-shadow(0 7px 6px rgba(90, 45, 0, .25)); }
+.trail-clue p { margin-top: 8px; font: 800 20px/26px var(--rounded); color: #4a2700; text-wrap: balance; }
+.trail-pop .qp-body { padding-top: 14px; }
+.trail-far { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 14px 2px 12px; font-size: 15px; color: var(--muted); }
+.trail-far b { font-size: 18px; white-space: nowrap; color: var(--text); text-align: right; }
+.trail-pop .qp-main { width: 100%; }
+.trail-help { margin-top: 6px; }
+.trail-help button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; font-size: 15px; font-weight: 600; color: #7a4300; }
+.trail-help button:disabled { opacity: .5; }
+
+/* The chest button on the map, only while a trail is on. */
+.fab.fab-trail { right: 12px; bottom: calc(var(--tabs) + 74px); }
+.fab-trail .stk, .fab-trail img { width: 34px; height: 34px; }
+.fab-trail b { position: absolute; right: -3px; bottom: -6px; padding: 1px 6px; border-radius: 9px; font-size: 12px; line-height: 16px; font-weight: 800; color: #fff; background: #8a4b00; }
+.fab-trail.here { animation: trail-here 1.1s ease-in-out infinite alternate; }
+@keyframes trail-here { from { box-shadow: 0 0 0 0 rgba(255, 179, 0, .8); } to { box-shadow: 0 0 0 9px rgba(255, 179, 0, .35); transform: scale(1.08); } }
+
+/* ---------- Sky ---------- */
+.sky { padding: 14px; border-radius: 28px; color: #0b2f4d; background: linear-gradient(170deg, #8fd3ff, #d9f1ff); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), var(--lift); }
+.sky-cloud, .sky-wind { background: linear-gradient(170deg, #b4cbe0, #e8f0f7); }
+.sky-rain, .sky-rough { background: linear-gradient(170deg, #8fa9c9, #d5e1ee); }
+.sky-fog, .sky-snow { background: linear-gradient(170deg, #cfd9e6, #f4f8fc); }
+.sky-night { color: #fff; background: linear-gradient(170deg, #1c2560, #5a4fae); }
+.sky-now { display: flex; align-items: center; gap: 12px; }
+.sky-now .stk { width: 72px; height: 72px; margin: -4px 0; filter: drop-shadow(0 6px 6px rgba(10, 40, 80, .22)); }
+.sky-now b { display: block; font: 800 22px/26px var(--rounded); }
+.sky-now span { display: block; margin-top: 2px; font-size: 15px; line-height: 19px; font-weight: 500; }
+.sky-times { display: flex; gap: 8px; margin-top: 12px; }
+.sky-times > div { flex: 1; min-width: 0; padding: 7px 4px 8px; border-radius: 18px; text-align: center; color: #0b2f4d; background: rgba(255, 255, 255, .66); }
+.sky-times .stk { display: block; width: 40px; height: 40px; margin: 0 auto 1px; }
+.sky-times b, .sky-times span { display: block; font-size: 14px; line-height: 18px; }
+.sky-times .open { background: #fff; box-shadow: 0 0 0 2.5px #0a5c94; }
+.sky-times .open span { font-weight: 700; color: #0a5c94; }
+.sky-times .over .stk { filter: grayscale(.7) opacity(.65); }
+
+@media (max-width: 350px) {
+  .trail-chest { width: 88px; height: 88px; }
+  .trail-card b, .sky-now b { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .fab-trail.here { animation: none; box-shadow: 0 0 0 6px rgba(255, 179, 0, .55); } }

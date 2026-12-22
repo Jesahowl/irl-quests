@@ -1,21 +1,22 @@
 // App shell cache so IRL Quests opens fast and survives flaky signal.
 // Bump VERSION with every release: phones then fetch the whole new version at once and switch over.
-const VERSION = 'irlq-v20';
+const VERSION = 'irlq-v21';
 const TILE_LIMIT = 800;
 const STICKERS = [
   'explore', 'nature', 'local', 'mystery', 'deed', 'weekly', 'done', 'beach', 'playground', 'skate', 'museum', 'food',
   'cinema', 'arcade', 'bowling', 'sport', 'dogs', 'zoo', 'bookbox', 'art', 'history', 'view', 'library',
+  'magnifier', 'chest', 'rain', 'sun', 'cloud', 'wind', 'fog', 'snow', 'sunrise', 'sunset', 'moon',
 ];
 // Avatars, gear, items and the like: no map pin.
 const OBJECTS = [
-  'beanie', 'bear', 'boots', 'chest', 'chest-open', 'coin', 'cowboy', 'goldcrown', 'goldpanda', 'leaves', 'mortar', 'nightowl', 'partyhat', 'pirate', 'saver', 'snowfox', 'snowtiger', 'wizard',
-  'cap', 'cape', 'clover', 'compass', 'crown', 'flame', 'fox', 'frog', 'lens', 'magnifier', 'octopus',
+  'beanie', 'bear', 'boots', 'chest-open', 'coin', 'cowboy', 'goldcrown', 'goldpanda', 'leaves', 'mortar', 'nightowl', 'partyhat', 'pirate', 'saver', 'snowfox', 'snowtiger', 'wizard',
+  'cap', 'cape', 'clover', 'compass', 'crown', 'flame', 'fox', 'frog', 'lens', 'octopus',
   'oldmap', 'owl', 'pack', 'panda', 'penguin', 'potion', 'shoe', 'star', 'tiger', 'tophat', 'unicorn',
 ];
 const TABS = ['map', 'quests', 'cards', 'feed', 'me'];
 const SHELL = [
-  './', './index.html', './css/app.css', './css/duel.css', './css/glass.css', './css/shop.css', './manifest.webmanifest',
-  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/map.js', './js/map-style.js', './js/looks.js', './js/duel.js', './js/duel-rules.js', './js/coins.js', './js/shop.js', './js/social.js', './js/social-sample.js', './css/social.css',
+  './', './index.html', './css/app.css', './css/duel.css', './css/glass.css', './css/shop.css', './css/trail.css', './manifest.webmanifest',
+  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/map.js', './js/map-style.js', './js/looks.js', './js/duel.js', './js/duel-rules.js', './js/coins.js', './js/shop.js', './js/sky.js', './js/trail.js', './js/social.js', './js/social-sample.js', './css/social.css',
   './vendor/maplibre/maplibre-gl.js', './vendor/maplibre/maplibre-gl.css',
   './icons/icon-192.png', './icons/apple-touch-icon.png',
   ...STICKERS.flatMap((n) => [`./icons/pins/${n}.svg`, `./icons/stickers/${n}.svg`]),

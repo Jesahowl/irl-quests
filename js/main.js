@@ -7,11 +7,13 @@ import {
 } from './progress.js';
 import { sticker, stickerSrc, coinPill, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
 import { questCoins, streakCoins, startCoins, useSavers, goods, owns, GOODS, MAX_SAVERS } from './coins.js';
+import { fetchWeather, weatherIsOld, skyNow, openSkyQuests } from './sky.js';
+import { STOPS, HINT_COST, STOP_PRIZE, CHEST_PRIZE, trailStatus, startTrail, swapStop, goal, searchArea, direction } from './trail.js';
 import { createShop } from './shop.js';
 import { createDuels, statStrip, statBars } from './duel.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.15'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.16'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -170,7 +172,9 @@ function setPosition(p, { simulated = false } = {}) {
       if (found && !changed && !state.settings.quietNearby) toast(`${sticker('explore')}New quest nearby! Check the map.`);
     }
     if (changed || found) { save(); refreshQuests(); }
+    checkSky();
   });
+  checkTrail();
   if (selectedQuestId) renderSheet();
   // GPS reports about once a second. Redraw and save only once you've moved.
   if (!lastDrawPos || simulated || haversine(lastDrawPos, pos) > 10) {
@@ -275,6 +279,7 @@ function startMap() {
   }).then(() => {
     MapView.setMe(pos);
     refreshQuests();
+    drawTrail();
   }).catch((e) => {
     console.warn('Map failed', e);
     $('#gps-status').textContent = 'The map didn’t load. Check your connection and reopen the game.';
@@ -497,9 +502,13 @@ function inRange(q, p = pos) {
 // Text at the top of the pop-up, such as "Weekly nature quest".
 function questKind(q) {
   const cat = q.cat === 'animal' ? 'Animal' : CATS[q.cat]?.label || 'Explore';
+  if (q.when) return `${q.when} quest`;
   const prefix = q.tier === 'weekly' ? 'Weekly ' : q.nearby ? 'Nearby ' : '';
   return `${prefix}${prefix ? cat.toLowerCase() : cat} quest`;
 }
+
+// A time quest has a set end. A weather quest lasts as long as the weather does.
+const closesIn = (q) => (q.id.includes(':W:') ? 'Soon' : clock(q.until));
 
 // The quest pop-up: a short trading card. Used over the map, and in a dialog for quests you can do anywhere.
 function questPopHTML(q) {
@@ -512,7 +521,7 @@ function questPopHTML(q) {
         <p>${esc(q.desc)}</p>
         <dl class="qp-stats">
           <div><dt>${done ? 'Status' : q.lat == null ? 'Where' : 'Distance'}</dt><dd>${done ? 'Done' : whereText(q)}</dd></div>
-          <div><dt>Ends in</dt><dd>${q.tier === 'weekly' ? timeLeftWeek() : timeLeftToday()}</dd></div>
+          <div><dt>${q.until ? 'Ends' : 'Ends in'}</dt><dd>${q.until ? closesIn(q) : q.tier === 'weekly' ? timeLeftWeek() : timeLeftToday()}</dd></div>
           <div><dt>Reward</dt><dd>${questXP(state, q)} XP</dd></div>
         </dl>
         <div class="qp-actions">
@@ -553,12 +562,14 @@ function openAnywhere(q) {
 
 // =============== Completing a quest ===============
 // Being at the pin is the proof.
-async function completeQuest(q) {
+async function completeQuest(q, { prize = null } = {}) {
   if (state.completed[q.id]) return;
+  if (q.until && q.until < Date.now()) { toast('That one has just closed. Look out for the next.'); refreshQuests(); return; }
   if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return; }
 
-  const minRare = (state.luckyCharm || 0) > 0;
-  if (minRare) state.luckyCharm--;
+  const charm = !prize && (state.luckyCharm || 0) > 0;
+  if (charm) state.luckyCharm--;
+  const minRare = charm || !!prize; // a treasure chest always holds a Rare card or better
   const rarity = rollRarity(state, q, { minRare });
   let xp = questXP(state, q) + rarityOf(rarity).xp;
   if (state.compassActive) { xp *= 2; state.compassActive = false; }
@@ -576,7 +587,7 @@ async function completeQuest(q) {
   const today = dayKey();
   const firstToday = !state.activeDays.includes(today);
   if (firstToday) state.activeDays.push(today);
-  const coins = questCoins(q);
+  const coins = prize?.coins ?? questCoins(q);
   const streakBonus = firstToday ? streakCoins(streak(state)) : 0;
   earnCoins(coins + streakBonus);
   addFeed(questSticker(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
@@ -698,6 +709,145 @@ const shop = createShop({ state, save, showModal, toast, addFeed, avatar: avatar
   onChange: () => { if (!state.wear.trail) MapView.clearLeaves(); else if (pos) MapView.dropLeaves(pos); renderHUD(); renderScreen(); } });
 const duels = createDuels({ state, save, gainXP, earnCoins, hydratePhotos, confetti, onClose: () => renderScreen(), findQuest: () => { showScreen('map'); setExplore(true); } });
 
+// =============== Sky quests: weather and time of day ===============
+let askingWeather = false;
+let skySig = '';
+async function checkSky() {
+  if (!pos) return;
+  if (weatherIsOld(state.weather) && !askingWeather) {
+    askingWeather = true;
+    try { state.weather = await fetchWeather(pos); } catch (e) { console.warn('No weather', e); }
+    // Whatever happened, wait a while before asking again.
+    setTimeout(() => { askingWeather = false; }, 5 * 60000);
+  }
+  const fresh = openSkyQuests(state, pos);
+  for (const q of fresh) if (!state.settings.quietNearby) toast(`${sticker(q.pin)}<span>${q.when} quest open: <b>${esc(q.title)}</b></span>`, 3200);
+  // Draw again only when something opened, closed or changed.
+  const sig = allQuests(state).filter((q) => q.until).map((q) => q.id).join() + state.weather?.ts;
+  if (sig === skySig) return;
+  skySig = sig;
+  save();
+  refreshQuests();
+}
+
+function skyHTML() {
+  if (!pos) return '';
+  const { weather: w, rough, kind, night, times } = skyNow(state, pos);
+  const look = rough ? 'rough' : night ? 'night' : kind && ['rain', 'snow', 'fog', 'cloud', 'wind'].includes(kind.id) ? kind.id : 'clear';
+  const art = rough ? 'rain' : kind?.id || (night ? 'moon' : 'sun');
+  const words = rough ? 'Rough weather' : kind?.now || (night ? 'Night' : w ? 'Dry' : 'Your sky today');
+  const note = rough ? 'Stay in. Quests can wait.' : 'New quests open with the weather and the hour.';
+  const chip = (t) => { const done = Object.keys(state.completed).some((id) => id === `day:${dayKey()}:T:${t.id}`); return `<div class="${done ? 'done' : t.open ? 'open' : t.over ? 'over' : ''}">${sticker(t.id)}<b>${t.name}</b><span>${done ? 'Done' : t.open ? 'Open now' : t.over ? 'Tomorrow' : clock(t.from)}</span></div>`; };
+  return `<section class="sky sky-${look}"><div class="sky-now">${sticker(art)}<div><b>${w && !rough ? `${temperature(w.temp)}, ${words.toLowerCase()}` : words}</b><span>${note}</span></div></div><div class="sky-times">${times.map(chip).join('')}</div></section>`;
+}
+const temperature = (c) => (state.settings.miles ? `${Math.round(c * 1.8 + 32)}°F` : `${c}°`);
+
+// What sits above the quest list: this week's trail, or the sky.
+function renderSpecial() {
+  const box = $('#quest-special');
+  box.innerHTML = questTab === 'weekly' ? trailCardHTML() : questTab === 'global' ? skyHTML() : '';
+  box.querySelector('[data-trail]')?.addEventListener('click', () => (trailStatus(state) === 'ready' ? beginTrail() : showTrail()));
+}
+
+// =============== Treasure trail ===============
+const steps = (t) => `<div class="trail-steps">${Array.from({ length: STOPS }, (_, i) => `<i class="${t && (t.done || i < t.at) ? 'got' : t && i === t.at ? 'next' : ''}">${i === STOPS - 1 ? sticker(t?.done ? 'chest-open' : 'chest') : t && (t.done || i < t.at) ? icon('check') : i + 1}</i>`).join('')}</div>`;
+function trailCardHTML() {
+  const status = trailStatus(state);
+  const t = status === 'ready' ? null : state.trail;
+  const text = { ready: ['Treasure trail', `Follow ${STOPS} clues around your area to a chest.`, 'Start'], running: ['Treasure trail', `Clue ${t?.at + 1} of ${STOPS} is waiting.`, 'Open clue'], done: ['Trail finished!', 'A new one starts on Monday.', ''] }[status];
+  return `<${text[2] ? 'button' : 'div'} class="trail-card" ${text[2] ? 'data-trail' : ''}><b>${text[0]}</b><p>${text[1]}</p>${steps(t)}${text[2] ? `<span class="trail-go">${text[2]}</span>` : ''}${sticker(status === 'done' ? 'chest-open' : 'chest', 'trail-chest')}</${text[2] ? 'button' : 'div'}>`;
+}
+
+function beginTrail() {
+  if (!pos) { toast('Waiting for your location…'); return; }
+  startTrail(state, pos);
+  addFeed('chest', 'Started a treasure trail');
+  save(true);
+  drawTrail();
+  renderScreen();
+  showTrail();
+}
+
+let atStop = false; // so arriving is announced once
+function drawTrail() {
+  const on = trailStatus(state) === 'running';
+  const t = state.trail;
+  const fab = $('#btn-trail');
+  fab.classList.toggle('hidden', !on);
+  if (on) $('b', fab).textContent = `${t.at + 1}/${STOPS}`;
+  MapView.setTrail(on ? { found: t.stops.slice(0, t.at), area: t.hint ? null : searchArea(goal(t)), spot: t.hint ? goal(t) : null } : null, () => showTrail());
+  checkTrail();
+}
+function checkTrail() {
+  const here = trailStatus(state) === 'running' && inRange(goal(state.trail));
+  $('#btn-trail').classList.toggle('here', here);
+  if (here && !atStop) toast(`${sticker('chest')}<span><b>You found it!</b> Tap the chest to open it.</span>`, 3500);
+  atStop = here;
+  const far = $('#modal [data-trail-far]');
+  if (far && trailStatus(state) === 'running') far.textContent = trailFar();
+}
+const trailFar = () => { const s = goal(state.trail); return !pos ? 'Waiting for your location…' : inRange(s) ? 'You’re here!' : `${fmtDist(haversine(pos, s))} ${direction(pos, s)}`; };
+
+function showTrail() {
+  const t = state.trail;
+  if (trailStatus(state) !== 'running') return;
+  const s = goal(t);
+  const here = inRange(s);
+  const last = t.at === STOPS - 1;
+  showModal(`<div class="qp-frame trail-pop">
+      <div class="qp-top"><span>${last ? 'The last clue' : `Clue ${t.at + 1} of ${STOPS}`}</span><button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
+      <div class="trail-clue">${here ? sticker(last ? 'chest-open' : s.pin) : sticker('oldmap')}<p>${here ? (last ? 'You found the treasure!' : `You found it! ${esc(s.place || s.type)}`) : esc(s.clue)}</p></div>
+      <div class="qp-body">
+        ${steps(t)}
+        <div class="trail-far"><span>${here ? 'Well done' : 'Distance'}</span><b data-trail-far>${trailFar()}</b></div>
+        ${here ? `<button class="btn qp-main" data-found>${last ? 'Open the chest' : 'Get the next clue'}</button>`
+          : `<button class="btn qp-main" data-look>Show where to search</button>
+            <div class="trail-help">${t.hint ? '' : `<button data-hint ${state.coins < HINT_COST ? 'disabled' : ''}>Show the exact spot${coinPill(HINT_COST)}</button>`}<button data-swap>Can’t get there? Swap it</button></div>`}
+      </div></div>`, (root, close) => {
+    const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
+    on('[data-found]', () => { close(); foundStop(); });
+    const look = () => { close(); showScreen('map'); MapView.showArea(t.hint ? { ...goal(t), m: 120 } : searchArea(goal(t)), { top: 130, bottom: 190, left: 40, right: 40 }); };
+    on('[data-look]', look);
+    on('[data-hint]', () => { if (state.coins < HINT_COST) return; earnCoins(-HINT_COST); t.hint = true; save(true); drawTrail(); look(); });
+    on('[data-swap]', () => { close(); swapStop(state, pos || t.from); save(true); drawTrail(); showTrail(); });
+  }, { look: 'pop', style: '--c:#8a4b00' });
+}
+
+function foundStop() {
+  const t = state.trail;
+  const s = goal(t);
+  if (trailStatus(state) !== 'running' || !inRange(s)) return;
+  if (t.at === STOPS - 1) { openTreasure(t, s); return; }
+  t.at++;
+  t.hint = false;
+  earnCoins(STOP_PRIZE.coins);
+  addFeed(s.pin, `Found stop ${t.at} of a treasure trail`);
+  toast(`${sticker('coin')}<span>+${STOP_PRIZE.coins} coins, +${STOP_PRIZE.xp} XP</span>`);
+  gainXP(STOP_PRIZE.xp);
+  save(true);
+  drawTrail();
+  showTrail();
+}
+
+// The chest: coins, an item, and a Rare card or better.
+async function openTreasure(t, s) {
+  t.done = Date.now();
+  t.at = STOPS;
+  const item = rollItem();
+  state.items[item] = (state.items[item] || 0) + 1;
+  addFeed('chest', `Finished a treasure trail and found ${ITEMS[item].name}`);
+  save(true);
+  drawTrail();
+  await showModal(`${confetti()}
+    <h1 class="burst-title">Treasure!</h1>
+    <div class="burst-main"><div class="loot">${sticker('chest-open')}<div class="loot-row">
+      <div class="hue" style="--c:#b36b00"><span>${sticker('coin')}</span><b>+${CHEST_PRIZE.coins}</b>Coins</div>
+      <div class="hue" style="--c:#1c7a3e"><span>${sticker(ITEMS[item].sticker)}</span><b>${ITEMS[item].name}</b>Added to items</div>
+      <div class="hue" style="--c:#4335d6"><span>${sticker('tab-cards')}</span><b>1 card</b>Rare or better</div></div></div></div>
+    <div class="burst-actions"><button class="btn dark block" data-close>Open the card pack</button></div>`, null, { look: 'burst r-legendary' });
+  completeQuest({ id: t.id, title: s.place ? `Treasure at ${s.place}` : 'Buried treasure', cat: 'mystery', pin: 'chest', tier: 'trail', xp: CHEST_PRIZE.xp, place: s.place, lat: s.lat, lng: s.lng }, { prize: CHEST_PRIZE });
+}
+
 // =============== Screens ===============
 const RENDER = { quests: renderQuests, cards: renderCards, feed: renderFeed, me: renderMe };
 const renderScreen = () => RENDER[screen]?.(); // only the visible screen is ever drawn
@@ -747,6 +897,7 @@ function renderQuests() {
   }[questTab] + (quests.length && !strip ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
   $('#quest-progress').innerHTML = strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id], fresh: freshStamp === q.id })).sort((a, b) => b.done - a.done)) : '';
   if (strip) freshStamp = null;
+  renderSpecial();
   $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
     list.classList.remove('dares');
@@ -1017,7 +1168,7 @@ function renderMe() {
       ${state.settings.preview ? tag('#2fae5b', 'Multiplayer preview', 'Made-up players', toggle('Multiplayer preview', 'data-preview', true)) : ''}
       ${tag('#e5484d', 'Reset game', 'Deletes everything on this phone', icon('next'), 'data-reset')}
     </div>
-    <p class="section-note">IRL Quests, build ${APP_BUILD}. Progress is saved on this phone only.</p>
+    <p class="section-note">IRL Quests, build ${APP_BUILD}. Progress is saved on this phone only. Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>.</p>
   `;
   const road = root.querySelector('.road');
   if (road) road.scrollLeft = roadAt;
@@ -1159,10 +1310,12 @@ function bindUI() {
   $$('#quest-tabs button').forEach((b) => (b.onclick = () => { questTab = b.dataset.tab; renderQuests(); }));
   $('#hud-shop').onclick = () => shop.open();
   $('#hud-profile').onclick = () => showScreen('me');
+  $('#btn-trail').onclick = () => showTrail();
+  setInterval(() => document.visibilityState === 'visible' && checkSky(), 60000); // sunset comes whether you move or not
   $('#btn-recenter').onclick = () => MapView.recenter(pos);
   bindExplore();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { coverMissedDays(); renderHUD(); if (pos) ensureQuests(state, pos).then((c) => c && (save(), refreshQuests())); }
+    if (document.visibilityState === 'visible') { coverMissedDays(); renderHUD(); checkSky(); if (pos) ensureQuests(state, pos).then((c) => c && (save(), refreshQuests())); }
   });
 }
 
