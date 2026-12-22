@@ -76,6 +76,9 @@ h3, p { margin: 0; }
 .screen { position: absolute; inset: 0; display: none; }
 .screen.active { display: block; }
 .screen-scroll { position: absolute; inset: 0; overflow: hidden auto; padding: calc(var(--safe-top) + 86px) 16px calc(var(--tabs) + 24px); }
+/* Whatever scrolls up fades out behind the top bar (or the phone's status bar on Me). */
+.screen:not(#screen-map)::before { content: ''; position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: calc(var(--safe-top) + 84px); background: linear-gradient(var(--bg) 84%, rgba(242, 242, 247, 0)); pointer-events: none; }
+#screens #screen-me::before { height: calc(var(--safe-top) + 12px); }
 #me-content { padding-top: calc(var(--safe-top) + 16px); }
 .screen-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
 .screen-head span { font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -117,10 +120,11 @@ h3, p { margin: 0; }
 .tc-title span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
 .tc-title:last-child { border-radius: 0 0 6.6cqw 6.6cqw; }
 .tc-foot { display: flex; justify-content: space-between; gap: 8px; padding: 3cqw 5cqw; background: var(--t); border: 2px solid var(--c); border-top: 0; border-radius: 0 0 6.6cqw 6.6cqw; font-size: max(12px, 5.2cqw); font-weight: 700; color: var(--d); white-space: nowrap; }
-.tc-foot span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.tc-foot > :only-child { flex: 1; text-align: center; }
+.tc.long .tc-title { font-size: calc(var(--tf) * .82); min-height: calc(2.88em + 6.4cqw); }
+.tc-foot span:first-child:not(.stat) { overflow: hidden; text-overflow: ellipsis; }
 .tc.mini { --art: 74cqw; --tf: 12px; }
-.tc.mini .tc-title { min-height: 0; padding: 5cqw 4cqw; }
-.tc.mini .tc-title span { -webkit-line-clamp: 1; overflow-wrap: normal; word-break: break-all; }
+.tc.mini .tc-title { font-size: var(--tf); min-height: calc(2.36em + 6px); padding: 3px 3cqw; letter-spacing: -.02em; }
 
 /* Cards that swipe */
 .swipe {
@@ -169,6 +173,8 @@ button.line { width: 100%; text-align: left; }
 .coming-note.section-note { margin: -4px 2px 10px; }
 .section-note { font-size: 14px; line-height: 19px; color: var(--muted); margin: 10px 2px 0; }
 .empty { text-align: center; color: var(--muted); font-size: 16px; line-height: 21px; padding: 26px 24px; background: #fff; border-radius: 20px; }
+.empty { text-wrap: balance; }
+.empty .btn { display: flex; width: fit-content; margin: 16px auto 0; }
 .empty .stk { width: 84px; height: 84px; margin: 0 auto 8px; }
 .stat-row { display: flex; gap: 8px; margin: 12px 0; }
 .stat-row > div { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 16px; padding: 9px 6px 9px 8px; font-size: 13px; color: var(--muted); }
@@ -176,12 +182,13 @@ button.line { width: 100%; text-align: left; }
 .stat-row b { display: block; font-size: 16px; line-height: 20px; font-weight: 800; color: var(--text); white-space: nowrap; }
 
 /* ---------- Map ---------- */
-#map { position: absolute; inset: 0; background: #e9e6df; }
+#map { position: absolute; inset: 0; background: #f6efdf; }
 .gps-status {
   position: absolute; z-index: 15; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 80px);
   padding: 7px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; background: var(--panel); box-shadow: var(--shadow-s); white-space: nowrap;
 }
 .gps-status.ok, .exploring .gps-status { display: none; }
+body:has(.toast) .gps-status { visibility: hidden; }
 .fab {
   position: absolute; z-index: 15; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   background: var(--panel); box-shadow: 0 4px 14px rgba(0, 0, 0, .15); color: var(--accent);
@@ -277,7 +284,8 @@ button.line { width: 100%; text-align: left; }
 
 /* ---------- Quests ---------- */
 .tabs { display: flex; background: var(--fill); border-radius: 11px; padding: 3px; margin: 4px 0 10px; }
-.tabs button { flex: 1; height: 36px; border-radius: 9px; font-weight: 600; font-size: 14px; }
+.tabs button { position: relative; flex: 1; height: 36px; border-radius: 9px; font-weight: 600; font-size: 14px; }
+.tabs button::after { content: ''; position: absolute; inset: -4px 0; }
 .tabs button.active { background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .12); }
 .quest-note { font-size: 14px; line-height: 19px; color: var(--muted); margin: 0 2px 12px; }
 
@@ -331,6 +339,7 @@ button.line { width: 100%; text-align: left; }
 .dots .on { background: var(--accent); }
 .medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 4px; }
 .medal-item { display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 17px; color: var(--muted); }
+.medal-item:last-child:nth-child(3n + 1) { grid-column: 2; }
 .medal-item b { font-size: 14px; line-height: 17px; color: var(--text); margin-top: 10px; text-wrap: balance; }
 /* The ring fills up to --p. */
 .medal { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) var(--p), #dcdce4 0); }
@@ -397,6 +406,8 @@ button.line { width: 100%; text-align: left; }
 .modal-card .btn.ghost { background: var(--fill); }
 .modal-hero { display: grid; place-items: center; height: 118px; margin: -8px -8px 14px; border-radius: 20px; background: repeating-conic-gradient(from 6deg at 50% 55%, #eeecfe 0 12deg, #d6d1fc 12deg 24deg); }
 .modal-hero .stk { width: 96px; height: 96px; }
+.modal-hero ~ h2, .modal-hero ~ .muted { text-align: center; }
+.modal-card .muted { text-wrap: balance; }
 /* Card details: the back of the card on top, its front tilted behind. */
 .card-close { position: absolute; z-index: 3; right: 14px; top: calc(var(--safe-top) + 14px); background: #fff; box-shadow: var(--shadow-s); }
 .card-view { flex: 1 0 auto; width: 100%; display: grid; place-items: center; padding: 22px 0; }
@@ -405,7 +416,7 @@ button.line { width: 100%; text-align: left; }
 .flip .front { transform: translate(-32px, -34px) rotate(-9deg); }
 .flip .back { z-index: 1; transform: rotate(2.5deg); }
 .flip.to-front .front { z-index: 1; transform: rotate(-2deg) scale(1.04); }
-.flip.to-front .back { z-index: 0; transform: translate(26px, -14px) rotate(8deg) scale(.96); }
+.flip.to-front .back { z-index: 0; transform: translate(14px, -16px) rotate(6deg) scale(.94); }
 .flip.moving .front { animation: passL .4s; }
 .flip.moving .back { animation: passR .4s; }
 .flip.to-front .front { animation-name: passL2; }
@@ -505,16 +516,34 @@ input[type=text] { width: 100%; height: 50px; border-radius: 16px; border: 0; pa
   .rarities { gap: 4px; }
   .rarities > * { font-size: 10px; letter-spacing: -.04em; }
 }
-@media (max-height: 640px) {
-  .explore .swipe { --w: 184px; }
-  .explore .tc { --art: 46cqw; }
-  .explore .tc-art:not(.tc-photo) .stk { width: 38cqw; height: 38cqw; }
-  .cb-map { height: 84px; }
-  .cb dl { font-size: 14px; line-height: 18px; }
-  .cb dl div { padding: 3px 0; }
+@media (max-width: 350px) {
+  .tick-in { --stub: 68px; }
+  .tick-main { gap: 8px; padding: 10px 8px 10px 9px; }
+  .tick-main .stk { width: 46px; height: 46px; }
+  .tick-title { font-size: 15px; line-height: 19px; }
+  .explore .tc-foot b { font-size: 14px; }
+  .ex-actions { padding-left: 8px; }
+  .qp-actions .btn { font-size: 15px; gap: 4px; }
+  .bag b { font-size: 18px; line-height: 22px; }
+  .bag-face { width: 58px; height: 58px; }
+  .bag-face .stk { width: 46px; height: 46px; }
+}
+@media (max-height: 700px) {
+  .burst .modal-card { padding-top: calc(var(--safe-top) + 20px); padding-bottom: calc(var(--safe-bottom) + 14px); }
   .card-view { padding: 6px 0; }
   .modal-hero { height: 84px; }
   .modal-hero .stk { width: 72px; height: 72px; }
+}
+@media (max-height: 640px) {
+  .burst .tc.big { width: min(272px, 62vw, 34dvh); }
+  .burst-main { padding: 10px 0; }
+  .explore .swipe { --w: 184px; }
+  .explore .tc { --art: 46cqw; }
+  .explore .tc-art:not(.tc-photo) .stk { width: 38cqw; height: 38cqw; }
+  .cb-map { height: 76px; }
+  .cb dl { font-size: 14px; line-height: 18px; }
+  .cb dl div { padding: 3px 0; }
+  .card-view { padding: 6px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

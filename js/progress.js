@@ -27,7 +27,7 @@ export function skillPointsFree(state, level) {
 // ---------- Gear (unlocked by level) ----------
 export const GEAR = [
   { id: 'cap', name: 'Trail Cap', sticker: 'cap', slot: 'head', level: 2, bonus: '+5% XP' },
-  { id: 'pack', name: 'Day Pack', sticker: 'pack', slot: 'back', level: 3, bonus: '+1 item from drops' },
+  { id: 'pack', name: 'Day Pack', sticker: 'pack', slot: 'back', level: 3, bonus: 'Chance of a bonus item' },
   { id: 'boots', name: 'Wander Boots', sticker: 'boots', slot: 'feet', level: 4, bonus: '+10% walking XP' },
   { id: 'lens', name: 'Prism Lens', sticker: 'lens', slot: 'hand', level: 5, bonus: 'Better card odds with photos' },
   { id: 'crown', name: 'Leaf Crown', sticker: 'crown', slot: 'head', level: 7, bonus: '+10% Nature XP' },
@@ -53,7 +53,7 @@ export const ITEMS = {
   potion: { name: 'XP Potion', sticker: 'potion', desc: 'Drink for +75 XP.', weight: 50 },
   charm: { name: 'Lucky Charm', sticker: 'clover', desc: 'Your next card is at least Rare.', weight: 25 },
   compass: { name: 'Golden Compass', sticker: 'compass', desc: 'Doubles XP on your next quest.', weight: 20 },
-  star: { name: 'Shooting Star', sticker: 'star', desc: 'Drink for +300 XP.', weight: 5 },
+  star: { name: 'Shooting Star', sticker: 'star', desc: 'Make a wish for +300 XP.', weight: 5 },
 };
 export function rollItem(rng = Math.random) {
   const total = Object.values(ITEMS).reduce((a, b) => a + b.weight, 0);
