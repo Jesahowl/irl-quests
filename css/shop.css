@@ -1,0 +1,141 @@
+/* Coins, the shop, card backs, and the prizes from duels. Loaded last. */
+
+/* ---------- Coins ---------- */
+.coins { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 29px; padding: 0 10px 0 4px; border-radius: 15px; font-size: 14.5px; line-height: 1; font-weight: 800; color: #5f3b00; background: linear-gradient(#fff3c9, #ffe08a); box-shadow: inset 0 0 0 1.5px #fff; white-space: nowrap; }
+.coins.coins > .stk { width: 21px; height: 21px; margin: 0; filter: none; }
+.coins.big { height: 42px; padding: 0 15px 0 7px; border-radius: 21px; font-size: 18px; }
+.coins.big.big > .stk { width: 30px; height: 30px; }
+#hud .hud-chip { padding: 0 11px 0 7px; }
+.tick-stub .coins { height: 24px; margin-top: 4px; padding: 0 8px 0 3px; font-size: 13.5px; }
+.tick-stub:has(.coins) b { font-size: 23px; line-height: 23px; }
+.tick-stub:has(.coins) > span:not(.coins) { line-height: 14px; }
+.qp-top .coins { margin: 0 8px 0 auto; height: 27px; }
+.pill .coins { height: 25px; margin: 0 -8px 0 2px; font-size: 13.5px; }
+.bigq-art .coins { position: absolute; z-index: 1; left: auto; top: auto; right: 10px; bottom: 10px; color: #5f3b00; background: linear-gradient(#fff3c9, #ffe08a); }
+.dare-art .coins { position: absolute; z-index: 1; right: 8px; bottom: 8px; }
+
+/* ---------- Your companion on the map ---------- */
+.me-pin .hat { position: absolute; left: 50%; top: -25px; width: 40px; height: 40px; margin-left: -20px; }
+.leaf { pointer-events: none; }
+.zoomed-out .leaf { display: none; }
+.leaf i { display: block; width: 16px; height: 16px; border-radius: 0 70% 0 70%; background: linear-gradient(135deg, #7fe08a, #1f9440); box-shadow: 0 0 0 1.5px #fff, 0 2px 4px rgba(20, 60, 20, .35); opacity: var(--fade, 1); transform: rotate(var(--r)); }
+
+/* ---------- Card backs ---------- */
+.back-night { background: repeating-conic-gradient(from 5deg at 50% 50%, #3b1a7a 0 11deg, #291056 11deg 22deg); }
+.back-beachday { background: repeating-linear-gradient(170deg, #6fd0ff 0 7px, #3aa6ee 7px 14px); }
+.back-gold { background: linear-gradient(135deg, #ffe98a, #f3a812 35%, #fff2b8 55%, #f3a812 80%, #ffd75e); }
+.back-ice { background: linear-gradient(115deg, rgba(255, 255, 255, .55) 0 18%, transparent 18% 42%, rgba(255, 255, 255, .35) 42% 54%, transparent 54%), linear-gradient(#bfeaff, #5fb4ee); }
+
+/* ---------- Shop ---------- */
+.shop { z-index: 90; background: var(--wash); overflow: hidden auto; }
+.shop-page { max-width: 440px; margin: 0 auto; padding: calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 24px); }
+.shop-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.shop-head h1 { flex: 1; font-size: 30px; }
+.shop-head h1:focus { outline: none; }
+.shop .round-btn { width: 38px; height: 38px; background: rgba(255, 255, 255, .66); box-shadow: var(--rim); }
+.shop h2 { margin: 20px 0 9px; }
+.shop-star { position: relative; display: block; width: 100%; min-height: 156px; padding: 18px 158px 18px 20px; border-radius: 28px; overflow: hidden; text-align: left; color: #fff; background: repeating-conic-gradient(from 5deg at 76% 58%, #7362f3 0 9deg, #6350ea 9deg 18deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .4), 0 10px 24px rgba(70, 50, 200, .3); transition: transform .16s; }
+.shop-star:active, .good:active, .shop-banner:active, .saver-row:active { transform: scale(.97); }
+.shop-star b { display: block; font-size: 24px; line-height: 27px; font-weight: 900; }
+.shop-star > span:not(.coins) { display: block; margin: 5px 0 12px; font-size: 15px; line-height: 19px; }
+.shop-star .star-pic { position: absolute; right: 18px; top: calc(50% - 66px); width: 132px; height: 132px; filter: drop-shadow(0 8px 7px rgba(20, 0, 90, .35)); }
+.goods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.good { display: flex; flex-direction: column; align-items: center; padding: 6px 6px 10px; border-radius: 22px; text-align: center; font-size: 14px; line-height: 17px; background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09); transition: transform .16s; }
+.good.on { background: rgba(255, 255, 255, .8); box-shadow: 0 0 0 3px var(--accent); }
+.good-art { position: relative; display: grid; place-items: center; width: 100%; height: 94px; border-radius: 17px; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 11deg, var(--m) 11deg 22deg); }
+.good-art > .stk { width: 74px; height: 74px; filter: drop-shadow(0 6px 5px rgba(20, 10, 40, .22)); }
+.good-art em { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 10px; font-style: normal; font-size: 12px; line-height: 16px; font-weight: 800; color: #fff; background: var(--c); }
+.good > b { flex: 1; display: grid; place-items: center; min-height: 34px; margin: 6px 0; }
+.good > i { height: 29px; font-style: normal; font-weight: 700; line-height: 29px; color: var(--muted); }
+.good.on > i { color: #4335d6; }
+.good-art .card-back, .good-hero .card-back, .keeps .card-back, .loot .card-back { width: 54px; height: 76px; transform: rotate(-5deg); box-shadow: 0 5px 10px rgba(30, 20, 90, .28); }
+.shop-note { margin: 18px 6px 0; text-align: center; font-size: 14px; line-height: 19px; color: var(--muted); }
+
+/* One thing up close */
+.good-hero { display: grid; place-items: center; height: 184px; margin: -8px -8px 14px; border-radius: 26px; background: repeating-conic-gradient(from 6deg at 50% 60%, var(--t) 0 10deg, var(--m) 10deg 20deg); }
+.good-hero > .stk { width: 132px; height: 132px; filter: drop-shadow(0 8px 7px rgba(20, 10, 40, .24)); }
+.good-hero .card-back { width: 98px; height: 138px; border-radius: 16px; border-width: 5px; }
+.try-on { position: relative; width: 112px; height: 112px; margin-top: 44px; }
+.try-on .stk { width: 112px; height: 112px; }
+.try-on .head { position: absolute; left: 14px; top: -42px; width: 84px; height: 84px; }
+.btn.buy { gap: 9px; }
+
+/* The way in, on Me */
+.shop-banner { position: relative; display: block; width: 100%; min-height: 118px; margin-top: 14px; padding: 15px 172px 14px 18px; border-radius: 26px; overflow: hidden; text-align: left; color: #fff; background: repeating-conic-gradient(from 4deg at 80% 60%, #7362f3 0 9deg, #6350ea 9deg 18deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .4), 0 8px 18px rgba(70, 50, 200, .24); transition: transform .16s; }
+.shop-banner b { display: block; font-size: 22px; line-height: 25px; font-weight: 900; }
+.shop-banner > span:not(.coins) { display: block; margin: 2px 0 8px; font-size: 14px; line-height: 18px; font-weight: 600; }
+.shop-banner i { position: absolute; right: 10px; top: 50%; display: flex; align-items: center; transform: translateY(-50%); }
+.shop-banner i .stk { width: 62px; height: 62px; margin-left: -12px; filter: drop-shadow(0 5px 4px rgba(20, 0, 90, .3)); }
+.shop-banner i .stk:nth-child(2) { z-index: 1; width: 80px; height: 80px; }
+
+/* ---------- Streak savers in the Journal ---------- */
+.streak-days .saved i { background: linear-gradient(160deg, #cdeeff, #8fcdf8); box-shadow: 0 3px 8px rgba(0, 90, 200, .25); }
+.saver-row { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 8px 12px 8px 9px; border-radius: 18px; text-align: left; font-size: 14px; line-height: 17px; color: var(--muted); background: rgba(47, 143, 232, .13); transition: transform .16s; }
+.saver-row > .stk { width: 42px; height: 42px; }
+.saver-row div { flex: 1; min-width: 0; }
+.saver-row b { display: block; font-size: 15px; line-height: 18px; color: var(--text); }
+
+/* ---------- Duel prizes ---------- */
+.chest { flex: none; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 11px 14px; border-radius: 26px; color: #4d2d00; background: repeating-conic-gradient(from 4deg at 88% 55%, #ffe08a 0 9deg, #ffd257 9deg 18deg); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7), 0 8px 18px rgba(150, 90, 0, .2); }
+.chest > div { flex: 1; min-width: 0; }
+.chest b { font-size: 18px; line-height: 22px; font-weight: 900; }
+.chest p { margin: 1px 0 8px; font-size: 14px; line-height: 18px; }
+.chest > .stk { width: 80px; height: 80px; }
+.chest-bar { display: flex; gap: 7px; }
+.chest-bar i { flex: 1; height: 12px; border-radius: 6px; background: rgba(120, 70, 0, .2); }
+.chest-bar .on { background: #7a4600; }
+.rivals .coins { display: flex; width: max-content; height: 27px; margin: 5px auto 0; font-size: 13.5px; }
+.keeps { display: flex; gap: 9px; }
+.keeps > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 11px 6px 10px; border-radius: 22px; text-align: center; font-size: 13px; line-height: 16px; color: var(--muted); background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09); }
+.keeps > div > .stk { width: 62px; height: 62px; }
+.keeps .card-back { width: 43px; height: 60px; margin: 1px; }
+.keeps .not-yet > :first-child { filter: grayscale(1) brightness(1.1) opacity(.38); }
+.keeps b { flex: 1; display: grid; place-items: center; margin: 6px 0 2px; font-size: 14px; line-height: 17px; color: var(--text); }
+.loot { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.loot > .stk { width: min(190px, 25dvh); height: min(190px, 25dvh); filter: drop-shadow(0 12px 10px rgba(20, 10, 60, .28)); animation: pop .45s .1s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+.loot > .card-back { width: min(120px, 16dvh); height: min(168px, 22.4dvh); border-radius: 18px; border-width: 6px; animation: pop .45s .1s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+.loot-row { display: flex; gap: 9px; width: 100%; margin-top: 14px; }
+.loot-row > div { flex: 1; min-width: 0; padding: 6px 6px 10px; border-radius: 22px; font-size: 13.5px; line-height: 17px; color: var(--muted); background: rgba(255, 255, 255, .72); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .13); }
+.loot-row span { display: grid; place-items: center; height: 76px; margin-bottom: 7px; border-radius: 17px; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 12deg, var(--m) 12deg 24deg); }
+.loot-row .stk { width: 58px; max-width: 94%; height: 58px; }
+.loot-row .card-back { width: 40px; height: 56px; }
+.loot-row b { display: block; font-size: 16px; line-height: 20px; color: var(--text); overflow-wrap: anywhere; }
+.loot-row:has(> :nth-child(4)) > div { font-size: 12.5px; }
+.loot-row:has(> :nth-child(4)) b { font-size: 14px; line-height: 17px; }
+
+/* ---------- Small phones ---------- */
+@media (max-width: 350px) {
+  #hud { gap: 5px; right: 8px; left: 8px; }
+  #hud .hud-chip { height: 38px; padding: 0 8px 0 5px; gap: 3px; font-size: 13.5px; }
+  .hud-chip img { width: 22px; height: 22px; }
+  .shop-star { padding-right: 126px; }
+  .shop-star .star-pic { right: 12px; top: calc(50% - 54px); width: 108px; height: 108px; }
+  .good { font-size: 13px; }
+  .good-art { height: 80px; }
+  .good-art > .stk { width: 62px; height: 62px; }
+  .shop-banner { padding-right: 146px; }
+  .shop-banner i { right: 6px; }
+  .shop-banner i .stk { width: 52px; height: 52px; }
+  .shop-banner i .stk:nth-child(2) { width: 68px; height: 68px; }
+}
+@media (max-height: 640px) {
+  .good-hero { height: 156px; }
+  .good-hero .card-back { width: 84px; height: 118px; }
+  .loot-row span { height: 60px; }
+  .loot-row .stk { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .loot > * { animation: none !important; } }
+@media (max-width: 370px) {
+  .win .pills { gap: 6px; }
+  .win .pill { gap: 4px; padding: 3px 9px 3px 5px; font-size: 13.5px; }
+  .win .pill .stk { width: 22px; height: 22px; }
+  .win .pill .coins { height: 21px; margin: 0 -5px 0 0; padding: 0 6px 0 2px; font-size: 12.5px; }
+  .win .pill .coins > .stk { width: 16px; height: 16px; }
+  /* Four prizes: two rows of two, picture beside the words. */
+  .loot-row:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .loot-row:has(> :nth-child(4)) > div { display: grid; grid-template-columns: 50px 1fr; column-gap: 7px; align-content: center; padding: 6px; text-align: left; }
+  .loot-row:has(> :nth-child(4)) span { grid-row: 1 / 3; height: 50px; margin: 0; }
+  .loot-row:has(> :nth-child(4)) b { align-self: end; font-size: 13px; line-height: 16px; }
+  .loot-row:has(> :nth-child(4)) .stk { width: 40px; height: 40px; }
+  .loot-row:has(> :nth-child(4)) .card-back { width: 30px; height: 42px; border-width: 2.5px; border-radius: 6px; }
+}

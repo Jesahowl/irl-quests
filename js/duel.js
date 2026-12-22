@@ -1,7 +1,8 @@
 // Duels: compare two cards, pick a rival, put three cards on the Wild, Smart and Fun places, then flip.
 import { $, $$, esc, dayKey } from './util.js';
-import { rarityOf } from './progress.js';
-import { sticker, questSticker, icon, tradingCard } from './looks.js';
+import { rarityOf, ITEMS, rollItem } from './progress.js';
+import { DUEL_COINS, WINS_TO_KEEP, GOODS, owns } from './coins.js';
+import { sticker, coinPill, cardBack, questSticker, icon, tradingCard } from './looks.js';
 import {
   STATS, HAND, PLACES, RIVALS, statsOf, powerOf, teamPower, winnerAt, scoreOf, rivalHand, rivalLayout, openPlace,
 } from './duel-rules.js';
@@ -30,7 +31,7 @@ export const statBars = (c) => {
 const byPower = (a, b) => powerOf(b) - powerOf(a) || b.ts - a.ts;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// game: { state, save, gainXP, hydratePhotos, confetti, onClose }
+// game: { state, save, gainXP, earnCoins, hydratePhotos, confetti, onClose }
 export function createDuels(game) {
   const { state } = game;
   const el = $('#duel');
@@ -51,7 +52,8 @@ export function createDuels(game) {
   }
 
   const mini = (c, foot, el_ = 'div', attrs = '', cls = '') => tradingCard({ name: questSticker(c), title: c.title, hue: 'r-' + c.rarity, photoKey: c.photoKey, cls: `mini ${cls}`, el: el_, attrs, foot });
-  const cardBack = `<div class="duel-back">${sticker('explore')}</div>`;
+  const keepsake = (rival) => GOODS.find((g) => g.rival === rival.id);
+  const beaten = (rival) => state.duel.beaten[rival.id] || 0;
   const statNumbers = (c) => { const s = statsOf(c); return STATS.map((x) => `<span class="n-${x.id}">${s[x.id]}</span>`).join(''); };
   const label = (c) => { const s = statsOf(c); return `${esc(c.title)}, ${rarityOf(c.rarity).name}. ${STATS.map((x) => `${x.name} ${s[x.id]}`).join(', ')}`; };
   const head = (title, attr, right = '') => `<div class="duel-head"><button class="round-btn" ${attr} aria-label="Back">${icon('prev')}</button><h1 tabindex="-1">${title}</h1>${right}</div>`;
@@ -83,18 +85,21 @@ export function createDuels(game) {
     draw('', `
       ${head('Duels', 'data-close', enough ? `<span>${left ? `${plural(left, 'prize')} left today` : 'No prizes left today'}</span>` : '')}
       ${enough ? `
+        ${chestHTML(left)}
         <section class="group pad">
           <div class="duel-team-head"><b>Your team, power ${teamPower(mine)}</b>${state.cards.length > HAND ? '<button class="link" data-team>Change</button>' : ''}</div>
           <div class="duel-five">${mine.map((c) => `<div class="with-power" role="img" aria-label="${label(c)}">${mini(c)}${powerBadge(powerOf(c))}</div>`).join('')}</div>
         </section>
         <h2>Pick a rival</h2>
-        <div class="rivals">${rivals.map((r, i) => `<button class="hue" style="--c:${r.colour}" data-rival="${i}" aria-label="Duel ${r.name}, ${r.level}, power ${teamPower(r.hand)}"><span class="rival-pic">${sticker(r.sticker)}<em>${r.level}</em></span><b>${r.name}</b>Power ${teamPower(r.hand)}<span class="rival-go">Duel</span></button>`).join('')}</div>
+        <div class="rivals">${rivals.map((r, i) => `<button class="hue" style="--c:${r.colour}" data-rival="${i}" aria-label="Duel ${r.name}, ${r.level}, power ${teamPower(r.hand)}"><span class="rival-pic">${sticker(r.sticker)}<em>${r.level}</em></span><b>${r.name}</b>Power ${teamPower(r.hand)}${coinPill(DUEL_COINS[r.id])}<span class="rival-go">Duel</span></button>`).join('')}</div>
+        <h2>Beat them ${WINS_TO_KEEP} times to keep these</h2>
+        <div class="keeps">${RIVALS.map((r) => { const g = keepsake(r); const mine_ = owns(state, g.id); return `<div class="${mine_ ? '' : 'not-yet'}">${g.kind === 'back' ? cardBack(g.id) : sticker(g.sticker)}<b>${g.name}</b>${mine_ ? 'Yours' : `${Math.min(beaten(r), WINS_TO_KEEP)} of ${WINS_TO_KEEP}`}</div>`; }).join('')}</div>
         <h2>How it works</h2>
         <div class="group pad duel-how">
           <p>Put one card on each place:</p>
           <p class="three">${STATS.map((s) => `<span>${statIcon(s.id)}${s.name}</span>`).join(' ')}</p>
           <p>The higher number wins the place. If they match, the less rare card wins it.</p>
-          <p>Win more places than your rival to win ${PRIZE_XP} XP, up to ${PRIZES_A_DAY} times a day. You never lose a card.</p>
+          <p>Win more places than your rival to win coins and ${PRIZE_XP} XP, up to ${PRIZES_A_DAY} times a day. The third win opens the daily chest. You never lose a card.</p>
         </div>`
       : `<section class="group no-team">
           <div class="no-team-cards">${Array.from({ length: PLACES }, (_, i) => (mine[i] ? `<div class="have">${mini(mine[i])}</div>` : `<div>${i + 1}</div>`)).join('')}</div>
@@ -106,6 +111,13 @@ export function createDuels(game) {
     on('[data-close]', close);
     on('[data-team]', () => editTeam());
     on('[data-rival]', (b) => start(rivals[b.dataset.rival]));
+  }
+
+  // Opens with the last prize of the day.
+  function chestHTML(left) {
+    const won = PRIZES_A_DAY - left;
+    return `<div class="chest"><div><b>Daily chest</b><p>${left ? `${plural(left, won ? 'more win' : 'win')} ${left === 1 ? 'opens' : 'open'} it` : 'Opened. A new one comes tomorrow.'}</p>
+      <div class="chest-bar">${Array.from({ length: PRIZES_A_DAY }, (_, i) => `<i class="${i < won ? 'on' : ''}"></i>`).join('')}</div></div>${sticker(left ? 'chest' : 'chest-open')}</div>`;
   }
 
   // ---------- Change your team ----------
@@ -155,7 +167,7 @@ export function createDuels(game) {
         ? mini(me, number(me), flipping ? 'div' : 'button', flipping ? '' : `data-place="${s.id}" aria-label="${s.name} place: ${label(me)}"`, result < 0 ? 'lost' : '')
         : `<button class="duel-slot" data-place="${s.id}" aria-label="${s.name} place, empty${held ? `. Put ${esc(held.title)} here for ${statsOf(held)[s.id]}` : ''}">${held ? `<b>${statsOf(held)[s.id]}</b><span>Put here</span>` : icon('plus')}</button>`;
       return `<div class="lane s-${s.id} ${result > 0 ? 'won' : ''} ${result === null ? '' : 'over'}">
-        <div class="lane-card ${flipped === s.id ? 'flip-in' : ''}">${open_ ? mini(theirs[s.id], number(theirs[s.id]), 'div', '', result > 0 ? 'lost' : '') : cardBack}</div>
+        <div class="lane-card ${flipped === s.id ? 'flip-in' : ''}">${open_ ? mini(theirs[s.id], number(theirs[s.id]), 'div', '', result > 0 ? 'lost' : '') : cardBack(state.wear.back)}</div>
         <div class="lane-name">${statIcon(s.id)}${s.name}</div>
         <div class="lane-card">${slot}</div>
         <div class="lane-result" ${flipped === s.id ? 'aria-live="polite"' : ''}>${result === null ? '' : result > 0 ? 'You win' : result < 0 ? 'You lose' : 'Tied'}</div>
@@ -204,24 +216,37 @@ export function createDuels(game) {
     });
   }
 
-  // Counts the duel. Returns the score and the XP won.
+  // Counts the duel. Returns the score and what it won.
   function settle() {
     const score = scoreOf(duel.mine, duel.theirs);
     let prize = 0;
+    let coins = 0;
+    let found = null; // the item in the daily chest
+    let kept = null; // the rival's prize, once you've beaten them enough
     rivals = null;
     state.duel.played++;
     if (score.you > score.rival) {
       state.duel.wins++;
-      if (prizesLeft() > 0) { prize = PRIZE_XP; today().prizes++; }
+      if (prizesLeft() > 0) {
+        prize = PRIZE_XP;
+        coins = DUEL_COINS[duel.rival.id];
+        game.earnCoins(coins);
+        today().prizes++;
+        if (!prizesLeft()) { found = ITEMS[addItem(rollItem())]; }
+      }
+      state.duel.beaten[duel.rival.id] = beaten(duel.rival) + 1;
+      const g = keepsake(duel.rival);
+      if (beaten(duel.rival) >= WINS_TO_KEEP && !owns(state, g.id)) { state.owned.push(g.id); kept = g; }
     }
     game.save(true);
-    return { score, prize };
+    return { score, prize, coins, found, kept };
   }
+  function addItem(id) { state.items[id] = (state.items[id] || 0) + 1; return id; }
 
   // ---------- Result ----------
   function result() {
     const { rival, mine, theirs } = duel;
-    const { score, prize } = settle();
+    const { score, prize, coins, found, kept } = settle();
     const won = score.you > score.rival;
     const lost = score.you < score.rival;
     // The place that tells the story: the closest one the winner took.
@@ -243,12 +268,22 @@ export function createDuels(game) {
       story = tied ? `Both had ${key.name} ${x}, and the less rare card wins a match.` : `${esc(a.title)} had ${key.name} ${x} against ${y}.`;
     }
     const n = prizesLeft();
+    // A chest or a keepsake takes the stage, with everything you won in tiles below it.
+    const big = found || kept;
+    const win = (colour, art, title, sub) => `<div class="hue" style="--c:${colour}"><span>${art}</span><b>${title}</b>${sub}</div>`;
+    const loot = big ? `<div class="loot">${kept && !found ? (kept.kind === 'back' ? cardBack(kept.id) : sticker(kept.sticker)) : sticker('chest-open')}<div class="loot-row">
+      ${coins ? win('#b36b00', sticker('coin'), `+${coins}`, 'Coins') + win('#4335d6', sticker('star'), `+${prize}`, 'XP') : ''}
+      ${found ? win('#1c7a3e', sticker(found.sticker), found.name, 'From the chest') : ''}
+      ${kept ? win(kept.colour, kept.kind === 'back' ? cardBack(kept.id) : sticker(kept.sticker), kept.name, 'Yours to keep') : ''}</div></div>` : '';
+    const note = found ? `${PRIZES_A_DAY} wins today, so the chest opened. A new one is ready tomorrow.`
+      : kept ? `You’ve beaten ${rival.name} ${WINS_TO_KEEP} times. Find it in the shop.`
+        : won && !prize ? 'You’ve had today’s prizes. Come back tomorrow for more.' : n ? `${plural(n, 'prize')} left today` : 'No prizes left today';
     draw(`result ${won ? 'won' : ''}`, `${won ? game.confetti() : ''}
       <h1 tabindex="-1">${won ? 'You win!' : lost ? `${rival.name} wins!` : 'It’s a draw'}</h1>
       <p class="burst-text">${won ? `You beat ${rival.name} ${score.you} to ${score.rival}` : lost ? `They took ${plural(score.rival, 'place')}, you took ${score.you || 'none'}` : `${score.you} each with ${rival.name}`}</p>
-      <div class="burst-main">${hero}${lost && !tied ? '' : `<p class="burst-text">${story}</p>`}</div>
-      <div class="pills">${prize ? `<span class="pill">${sticker('star')}+${prize} XP</span>` : ''}<span class="pill">${sticker('tab-cards')}Cards kept</span></div>
-      <p class="duel-note">${won && !prize ? 'You’ve had today’s prizes. Come back tomorrow for more.' : n ? `${plural(n, 'prize')} left today` : prize ? 'That was today’s last prize.' : 'No prizes left today'}</p>
+      <div class="burst-main">${loot || `${hero}${lost && !tied ? '' : `<p class="burst-text">${story}</p>`}`}</div>
+      ${loot ? '' : `<div class="pills">${prize ? `<span class="pill">${sticker('coin')}+${coins}</span><span class="pill">${sticker('star')}+${prize} XP</span>` : `<span class="pill">${sticker('tab-cards')}Cards kept</span>`}</div>`}
+      <p class="duel-note">${note}</p>
       <div class="burst-actions"><button class="btn dark block" data-again>Duel again</button><button class="btn block" data-close>Done</button></div>`);
     // The XP lands a moment later, or as you leave, so a level-up doesn't cover the win.
     let paid = !prize;

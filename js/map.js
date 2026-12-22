@@ -2,7 +2,7 @@
 // falling back to CARTO Voyager raster tiles if the vector style can't load.
 
 import { PLACE_STICKERS, questSticker } from './looks.js';
-import { offset } from './util.js';
+import { offset, haversine } from './util.js';
 import { clearDay, addTrees, PITCH } from './map-style.js';
 
 // icons/pins has the map versions of the place stickers, whose artwork touches the ground at y = 67 of 72.
@@ -64,6 +64,40 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
   meMarker = new maplibregl.Marker({ element: el }).setLngLat([center.lng, center.lat]).addTo(map);
   return map;
 }
+
+// The hat your companion wears, or none.
+export function setHat(src) {
+  const el = meMarker?.getElement();
+  if (!el) return;
+  const hat = el.querySelector('.hat');
+  if (!src) hat?.remove();
+  else if (hat) { if (hat.getAttribute('src') !== src) hat.src = src; } else el.insertAdjacentHTML('beforeend', `<img class="hat" src="${src}" alt="" draggable="false">`);
+}
+
+// ---------- Leaves dropped behind you as you walk ----------
+const LEAF_EVERY_M = 32;
+const LEAVES = 8;
+let leaves = [];
+let lastLeaf = null;
+export function dropLeaves(pos) {
+  if (!map) return;
+  lastLeaf ??= pos;
+  const steps = Math.floor(haversine(lastLeaf, pos) / LEAF_EVERY_M);
+  if (!steps) return;
+  const from = lastLeaf;
+  for (let i = Math.max(1, steps - LEAVES + 1); i <= steps; i++) {
+    const at = (k) => from[k] + (pos[k] - from[k]) * (i / steps);
+    const el = document.createElement('div');
+    el.className = 'leaf';
+    el.innerHTML = `<i style="--r:${(i * 137) % 360}deg"></i>`;
+    leaves.push(new maplibregl.Marker({ element: el }).setLngLat([at('lng'), at('lat')]).addTo(map));
+    map.getCanvas().after(el); // under every pin
+  }
+  lastLeaf = { lat: pos.lat, lng: pos.lng };
+  leaves.splice(0, Math.max(0, leaves.length - LEAVES)).forEach((m) => m.remove());
+  leaves.forEach((m, i) => m.getElement().style.setProperty('--fade', 0.35 + (0.65 * (i + 1)) / leaves.length));
+}
+export function clearLeaves() { leaves.forEach((m) => m.remove()); leaves = []; lastLeaf = null; }
 
 export function setAvatar(src) {
   const img = meMarker?.getElement().firstElementChild;

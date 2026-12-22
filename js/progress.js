@@ -111,7 +111,7 @@ const cardCount = (s) => s.cards.length;
 const catSet = (s) => new Set(s.cards.map((c) => c.cat));
 const hasRarity = (s, r) => s.cards.some((c) => c.rarity === r);
 export function streak(state) {
-  const set = new Set(state.activeDays);
+  const set = new Set([...state.activeDays, ...state.savedDays]);
   let n = 0;
   const d = new Date();
   // Today counts if done; otherwise start from yesterday so the streak survives until midnight.

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/duel.css" />
   <link rel="stylesheet" href="css/glass.css" />
+  <link rel="stylesheet" href="css/shop.css" />
   <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
   <link rel="modulepreload" href="js/main.js" />
   <link rel="modulepreload" href="js/looks.js" />
@@ -23,6 +24,8 @@
   <link rel="modulepreload" href="js/progress.js" />
   <link rel="modulepreload" href="js/store.js" />
   <link rel="modulepreload" href="js/util.js" />
+  <link rel="modulepreload" href="js/coins.js" />
+  <link rel="modulepreload" href="js/shop.js" />
   <link rel="modulepreload" href="js/map.js" />
   <link rel="modulepreload" href="js/map-style.js" />
   <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
@@ -37,6 +40,7 @@
         <span id="hud-avatar"><img class="stk" src="./icons/stickers/explore.svg" alt="" /></span>
         <span id="hud-level" class="hud-level">1</span>
       </button>
+      <button class="hud-chip" id="hud-shop" aria-label="Open the shop"><img src="./icons/stickers/coin.svg" alt="Coins" /><span id="hud-coins">0</span></button>
       <div class="hud-chip" title="Day streak"><img src="./icons/stickers/flame.svg" alt="Streak" /><span id="hud-streak">0</span></div>
       <div class="hud-chip" title="Walked today"><img src="./icons/stickers/shoe.svg" alt="Walked today" /><span id="hud-walk">0 m</span></div>
     </header>
@@ -114,6 +118,9 @@
 
   <!-- Duels and comparing cards -->
   <div id="duel" class="overlay duel hidden" role="dialog" aria-modal="true" aria-label="Duel"></div>
+
+  <!-- The shop -->
+  <div id="shop" class="overlay shop hidden" role="dialog" aria-modal="true" aria-label="Shop"></div>
 
   <!-- Generic modal -->
   <div id="modal" class="overlay modal hidden" role="dialog" aria-modal="true">

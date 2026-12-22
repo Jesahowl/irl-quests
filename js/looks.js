@@ -1,4 +1,5 @@
 // Shared looks: stickers, trading cards, tickets and the swipe row used across the screens.
+import { goods } from './coins.js';
 import { CATS } from './quests.js';
 import { esc } from './util.js';
 
@@ -47,25 +48,33 @@ export function tradingCard({ name, title, hue = '', style = '', tag = '', foot 
   </div></div></${el}>`;
 }
 
+// ---------- Coins and card backs ----------
+export const coinPill = (n, cls = '') => `<span class="coins ${cls}" role="img" aria-label="${n} coins">${sticker('coin')}${n}</span>`;
+// The back of a face-down card: the one you wear, or the game's own.
+export function cardBack(id) {
+  const g = goods(id);
+  return `<div class="card-back ${g ? `back-${g.id}` : ''}">${sticker(g ? g.sticker : 'explore')}</div>`;
+}
+
 // ---------- Ticket ----------
-export function ticket({ name, title, sub, xp, cat, done = false, attrs = '' }) {
+export function ticket({ name, title, sub, xp, coins = 0, cat, done = false, attrs = '' }) {
   return `<button class="tick hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}><div class="tick-in">
     <div class="tick-main"><div class="tick-pic">${sticker(name)}</div><div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
-    <div class="tick-stub">${done ? '<span class="stamp">Done</span>' : `<b>${xp}</b><span>XP</span>`}</div>
+    <div class="tick-stub">${done ? '<span class="stamp">Done</span>' : `<b>${xp}</b><span>XP</span>${coins ? coinPill(coins) : ''}`}</div>
   </div></button>`;
 }
 
 // ---------- Big quest card: a wide picture with the reward on it ----------
-export function questCard({ name, title, sub, xp, cat, done = false, attrs = '' }) {
+export function questCard({ name, title, sub, xp, coins = 0, cat, done = false, attrs = '' }) {
   return `<button class="bigq hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}>
-    <div class="bigq-art"><span class="bigq-xp">${done ? 'Done' : `${xp} XP`}</span>${done ? '' : '<span class="bigq-odds">Better odds</span>'}${sticker(name)}</div>
+    <div class="bigq-art"><span class="bigq-xp">${done ? 'Done' : `${xp} XP`}</span>${done ? '' : `<span class="bigq-odds">Better odds</span>${coins ? coinPill(coins) : ''}`}${sticker(name)}</div>
     <div class="bigq-foot"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div><i>${done ? icon('check') : 'Show'}</i></div></button>`;
 }
 
 // ---------- Dare card: a quest you can do anywhere ----------
-export function dareCard({ name, title, xp, cat, done = false, attrs = '' }) {
+export function dareCard({ name, title, xp, coins = 0, cat, done = false, attrs = '' }) {
   return `<button class="dare hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}>
-    <span class="dare-art"><em>${done ? 'Done' : `${xp} XP`}</em>${sticker(name)}</span><b>${esc(title)}</b><span class="dare-go">${done ? 'See card' : 'Start'}</span></button>`;
+    <span class="dare-art"><em>${done ? 'Done' : `${xp} XP`}</em>${coins && !done ? coinPill(coins) : ''}${sticker(name)}</span><b>${esc(title)}</b><span class="dare-go">${done ? 'See card' : 'Start'}</span></button>`;
 }
 
 // ---------- Stamp strip: one sticker for each quest, in colour once it's done ----------

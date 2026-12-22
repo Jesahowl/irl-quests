@@ -16,8 +16,13 @@ export function defaultState() {
     walk: { totalM: 0, todayM: 0, day: '', sinceDropM: 0 },
     activeDays: [], // 'YYYY-MM-DD' with at least one completion
     anchors: {}, // 'day:YYYY-MM-DD' / 'week:YYYY-Www' -> { lat, lng, quests: [...] }
+    coins: null, // worked out from past quests the first time
+    owned: [], // things from the shop and prizes from rivals, by id
+    wear: {}, // 'hat' | 'back' | 'trail' -> id
+    savers: 0, // streak savers held
+    savedDays: [], // days a saver covered
     luckyCharm: 0, // pending rarity boosts
-    duel: { team: null, day: '', prizes: 0, played: 0, wins: 0 }, // team: card ids, or null for your strongest
+    duel: { team: null, day: '', prizes: 0, played: 0, wins: 0, beaten: {} }, // beaten: wins against each rival. team: card ids, or null for your strongest
     lastPos: null,
     settings: { simulate: false },
   };
