@@ -56,7 +56,7 @@ export async function initMap(container, center, { onTap, avatar, radius, dark =
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x screens draw over twice the pixels for little visible gain
     refreshExpiredTiles: false,
   });
-  map.on('style.load', () => { addTrees(map, night); drawReach(); drawTrail(); });
+  map.on('style.load', () => { addTrees(map, night); drawReach(); drawTrail(); drawRoute(); });
   map.on('zoom', () => map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 14.4)); // labels would pile up
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
@@ -165,13 +165,51 @@ export function showArea(a, pad) {
   map.fitBounds([[c[3].lng, c[2].lat], [c[1].lng, c[0].lat]], { padding: pad, maxZoom: 16.5, duration: 800 });
 }
 
+// ---------- A walk that joins quests: a dotted line, and a number on each stop ----------
+let route = null; // { points: [{lat,lng}], stops: [{lat,lng,n}] }
+let routeMarkers = [];
+// Each leg bends a little, so it reads as a walk and not as streets to follow.
+const bend = (a, b) => Array.from({ length: 13 }, (_, i) => {
+  const t = i / 12;
+  const side = 0.6 * t * (1 - t);
+  return { lat: a.lat + (b.lat - a.lat) * t + (b.lng - a.lng) * side * 0.8, lng: a.lng + (b.lng - a.lng) * t - (b.lat - a.lat) * side };
+});
+const routeShape = () => (route?.points.length > 1 ? line(route.points.slice(1).flatMap((p, i) => bend(route.points[i], p))) : { type: 'FeatureCollection', features: [] });
+function drawRoute() {
+  if (map.getSource('route')) return;
+  map.addSource('route', { type: 'geojson', data: routeShape() });
+  const layout = { 'line-cap': 'round', 'line-join': 'round' };
+  map.addLayer({ id: 'route-edge', type: 'line', source: 'route', layout, paint: { 'line-color': '#fff', 'line-width': 10, 'line-opacity': night ? 0.35 : 0.9 } });
+  map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout, paint: { 'line-color': night ? '#ffd34f' : '#5b4cf5', 'line-width': 5.5, 'line-dasharray': [0.1, 1.9] } });
+}
+export function setRoute(next) {
+  if (!map) return;
+  route = next;
+  map.getSource('route')?.setData(routeShape());
+  routeMarkers.forEach((m) => m.remove());
+  routeMarkers = (route?.stops || []).map((s) => {
+    const el = Object.assign(document.createElement('div'), { className: 'route-n', textContent: s.n });
+    return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [23, -36] }).setLngLat([s.lng, s.lat]).addTo(map);
+  });
+}
+// Puts something of the game's own over the ground but under every pin.
+export function layUnderPins(el) { map?.getCanvas().after(el); }
+// Fit some places into the part of the map that's free. pad: pixels covered on each side.
+export function showPlaces(points, pad) {
+  if (!map) return;
+  following = false;
+  const box = points.reduce((b, p) => b.extend([p.lng, p.lat]), new maplibregl.LngLatBounds());
+  map.fitBounds(box, { padding: pad, maxZoom: 16.5, duration: 800 });
+}
+
 // A small still map for the back of a card. Returns a function that clears it away, or null if the map hasn't loaded.
 export function stillMap(container, p) {
   if (!map?.isStyleLoaded()) return null;
   const style = map.getStyle();
-  style.layers = style.layers.filter((l) => !['reach', 'trail'].includes(l.source));
+  style.layers = style.layers.filter((l) => !['reach', 'trail', 'route'].includes(l.source));
   delete style.sources.reach;
   delete style.sources.trail;
+  delete style.sources.route;
   const still = new maplibregl.Map({ container, style, center: [p.lng, p.lat], zoom: 15.2, interactive: false, attributionControl: { compact: true }, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
   still.setPadding({ top: 40 }); // the pin stands above the spot, so the spot sits a little below the middle
   still.on('style.load', () => addTrees(still, night));

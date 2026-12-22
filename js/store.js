@@ -13,7 +13,9 @@ export function defaultState() {
     completed: {}, // questId -> ts
     achievements: {}, // id -> ts
     feed: [],
-    walk: { totalM: 0, todayM: 0, day: '', sinceDropM: 0 },
+    walk: { totalM: 0, todayM: 0, day: '', sinceDropM: 0 }, // plus days: metres for each day, and goalWeek (see week-goal.js)
+    eggs: null, // the nest (see eggs.js)
+    route: null, // the walk you're on (see route.js)
     activeDays: [], // 'YYYY-MM-DD' with at least one completion
     anchors: {}, // 'day:YYYY-MM-DD' / 'week:YYYY-Www' -> { lat, lng, quests: [...] }
     spent: [], // cards used up by combining

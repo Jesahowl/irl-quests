@@ -9,7 +9,7 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 - **Quest map**: an Apple Maps-style light map (MapLibre + OpenFreeMap) with quest pins around you. No fog.
 - **Quests from real places**: nearby parks, cafés, bakeries, artworks, historic spots, viewpoints and libraries come from OpenStreetMap. If none are found, "mystery spot" pins fill in.
   - **Daily** (7 map quests), **Weekly** (3 bigger quests, better card odds), **Anywhere** (things to spot + a good deed).
-- **Location is the proof**: map quests complete only when you check in within 60 m of the pin.
+- **Location is the proof**: map quests can only be checked in within 60 m of the pin.
 - **No photos**: the game doesn't use the camera. Cards made before photos were removed still show theirs (kept in IndexedDB).
 - **Explore**: tap the button on the map to swipe through quest cards. The map follows each card. Filter by type, distance, and daily, weekly, anywhere or not done.
 - **Rarity cards**: Common → Uncommon → Rare → Epic → Legendary, with the place and date. They come out of a card pack when you finish a quest, and your best ones sit in a swipeable showcase with rarity filters.
@@ -22,6 +22,12 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 - **Companions** (`js/companion.js`): each one grows from cub to explorer (15 km) to champion (40 km) as you walk with it, and starts finding extra items.
 - **Daily chest** (`js/daily-chest.js`): opens after four daily quests, with 25 coins and an item.
 - **Night map** (`js/map-style.js`): the map goes dark after sunset. It can be turned off in Settings.
+- **The pairs game** (`js/pairs.js`): checking in opens a one-minute memory game, and matching all six pairs is what finishes the quest. Winning on the first try pays 15 extra coins. If time runs out, try again as often as you like.
+- **Walks** (`js/route.js`): joins three nearby quests into one walk, for 30 extra coins when all three are done. Distances are straight lines with a bit added for streets.
+- **Eggs** (`js/eggs.js`): found about every 2.5 km and hatched by walking 2, 3 or 5 km. They hold coins, a hat or a companion.
+- **Weekly walking goal** (`js/week-goal.js`): 10 km from Monday to Sunday pays 50 coins.
+- **Weather on the map**: rain, snow and fog from the same Open-Meteo reading. It can be turned off in Settings.
+- **Share a card** (`js/share.js`): draws a picture of the card on the phone and opens the share sheet. The picture leaves out the map, the date and the player's name.
 - **Coins** (`js/coins.js`): 10 for a daily quest, 40 weekly, 5 anywhere, 5 for each day of your streak and 50 every seventh day, plus 5, 10 or 20 for beating a rival. Only earned by playing. The **shop** (`js/shop.js`) sells hats, companions, card backs, a leaf trail, potions and streak savers, which cover a day you miss.
 - **Duel prizes**: the third win of the day opens a chest with an item in it, and five wins against a rival earn a prize you can't buy.
 - **XP and levels**, **gear** unlocked by level (equip it on your avatar), **skill paths** (Explorer, Collector, Socialite).

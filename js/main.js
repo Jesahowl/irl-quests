@@ -7,23 +7,29 @@ import {
 } from './progress.js';
 import { sticker, stickerSrc, coinPill, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
 import { questCoins, streakCoins, startCoins, useSavers, goods, owns, GOODS, MAX_SAVERS } from './coins.js';
-import { fetchWeather, weatherIsOld, skyNow, openSkyQuests, isDark } from './sky.js';
+import { fetchWeather, weatherIsOld, skyNow, openSkyQuests, isDark, mapWeather } from './sky.js';
 import { STOPS, HINT_COST, STOP_PRIZE, CHEST_PRIZE, trailStatus, startTrail, swapStop, goal, searchArea, direction } from './trail.js';
 import { createCollection } from './collection.js';
 import { setsToClaim } from './sets.js';
 import { startPal, walkPal, palRow, openPal, grewHTML, palWalked, stageOf } from './companion.js';
 import { chestNow, openChest, CHEST_COINS } from './daily-chest.js';
+import { playPairs, FIRST_TRY_COINS } from './pairs.js';
+import { startEggs, walkEggs, eggRow, openEggs, hatch, hatchedHTML } from './eggs.js';
+import { walkWeek, weekGoalHTML, GOAL_M, GOAL_COINS } from './week-goal.js';
+import { planWalks, startRoute, routeNow, ROUTE_COINS } from './route.js';
+import { openShare, shareIcon } from './share.js';
 import { createShop } from './shop.js';
 import { createDuels, statStrip, statBars } from './duel.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.17'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.18'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
 updateOldQuests(state);
 startCoins(state);
 if (state.player) startPal(state);
+startEggs(state);
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
 let lastRevealPos = null;
@@ -181,6 +187,7 @@ function setPosition(p, { simulated = false } = {}) {
   });
   checkTrail();
   if (selectedQuestId) renderSheet();
+  if (walkOpen) renderWalk();
   // GPS reports about once a second. Redraw and save only once you've moved.
   if (!lastDrawPos || simulated || haversine(lastDrawPos, pos) > 10) {
     lastDrawPos = { ...pos };
@@ -217,6 +224,20 @@ function trackWalk(p, simulated) {
   if (grew) {
     addFeed(avatarSticker(), `Your companion grew into ${grew.id === 'explorer' ? 'an explorer' : 'a champion'}`);
     showModal(confetti() + grewHTML(state, grew), null, { look: 'burst r-legendary' });
+  }
+  const eggs = walkEggs(state, d);
+  if (eggs.found) {
+    const name = eggs.found.name.toLowerCase();
+    addFeed(eggs.found.sticker, `Found a ${name} while walking`);
+    toast(`${sticker(eggs.found.sticker)}<span>You found a <b>${name}</b>! Keep walking to hatch it.</span>`, 3200);
+  }
+  if (eggs.ready) toast(`${sticker('egg1')}<span>${eggs.ready === 1 ? 'An egg is ready to hatch! It’s' : `${eggs.ready} eggs are ready to hatch! They’re`} in <b>Me</b>.</span>`, 3500);
+  if (walkWeek(state, d)) {
+    addFeed('shoe', `Walked ${fmtDist(GOAL_M)} this week and got ${GOAL_COINS} coins`);
+    showModal(`${confetti()}<h1 class="burst-title">${fmtDist(GOAL_M)} this week!</h1>
+      <div class="burst-main"><div class="loot">${sticker('shoe')}</div><p class="burst-text">You reached your weekly walking goal.</p></div>
+      <div class="pills"><span class="pill">${sticker('coin')}+${GOAL_COINS} coins</span></div>
+      <div class="burst-actions"><button class="btn dark block" data-close>Nice!</button></div>`, null, { look: 'burst r-uncommon' });
   }
   checkAchievements();
   renderHUD();
@@ -295,12 +316,15 @@ function startMap() {
     dark: nightNow(),
     onTap: (p) => {
       if (selectedQuestId) { closeSheet(); return; }
+      if (walkOpen) { closeWalk(); return; }
       if (state.settings.simulate) setPosition({ ...p, acc: 5 }, { simulated: true });
     },
   }).then(() => {
     MapView.setMe(pos);
     refreshQuests();
+    MapView.layUnderPins($('#weather'));
     drawTrail();
+    drawWalk();
   }).catch((e) => {
     console.warn('Map failed', e);
     $('#gps-status').textContent = 'The map didn’t load. Check your connection and reopen the game.';
@@ -464,7 +488,7 @@ function setExplore(open) {
   $('#explore').classList.toggle('hidden', !open);
   $('#screen-map').classList.toggle('exploring', open);
   toggleFilterPanel(false);
-  if (open) { closeSheet(); renderExploreFilters(); renderExplore(); }
+  if (open) { closeSheet(); closeWalk(); renderExploreFilters(); renderExplore(); }
   else { clearTimeout(explore.moveTimer); MapView.focusQuest(null); $('#ex-cards').innerHTML = ''; }
 }
 
@@ -498,6 +522,7 @@ function bindExplore() {
 
 function selectQuest(id) {
   if (explore.open) setExplore(false);
+  closeWalk();
   selectedQuestId = id;
   $('#screen-map').classList.add('has-sheet');
   sheetSig = '';
@@ -557,7 +582,7 @@ function questPopHTML(q) {
 function bindQuestPop(root, q, close) {
   const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
   on('[data-close]', () => close());
-  on('[data-go]', () => { close(); completeQuest(q); });
+  on('[data-go]', () => { close(); checkIn(q); });
   on('[data-dir]', () => openDirections(q));
   on('[data-view]', () => { close(); showCard(foundCards(state).find((c) => c.questId === q.id)); });
 }
@@ -583,10 +608,19 @@ function openAnywhere(q) {
 
 // =============== Completing a quest ===============
 // Being at the pin is the proof.
-async function completeQuest(q, { prize = null } = {}) {
+// You're at the place: the mini game is what finishes the quest.
+function checkIn(q) {
+  if (!state.completed[q.id] && canFinish(q)) playPairs(q, (firstTry) => completeQuest(q, { bonus: firstTry ? FIRST_TRY_COINS : 0 }));
+}
+function canFinish(q) {
+  if (q.until && q.until < Date.now()) { toast('That one has just closed. Look out for the next.'); refreshQuests(); return false; }
+  if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return false; }
+  return true;
+}
+
+// bonus: extra coins from the mini game. A quest that closes, or a GPS wobble, during the game doesn't cost you the win.
+async function completeQuest(q, { prize = null, bonus = 0 } = {}) {
   if (state.completed[q.id]) return;
-  if (q.until && q.until < Date.now()) { toast('That one has just closed. Look out for the next.'); refreshQuests(); return; }
-  if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return; }
 
   const charm = !prize && (state.luckyCharm || 0) > 0;
   if (charm) state.luckyCharm--;
@@ -610,7 +644,7 @@ async function completeQuest(q, { prize = null } = {}) {
   const today = dayKey();
   const firstToday = !state.activeDays.includes(today);
   if (firstToday) state.activeDays.push(today);
-  const coins = prize?.coins ?? questCoins(q);
+  const coins = (prize?.coins ?? questCoins(q)) + bonus;
   const streakBonus = firstToday ? streakCoins(streak(state)) : 0;
   earnCoins(coins + streakBonus);
   addFeed(questSticker(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
@@ -618,7 +652,9 @@ async function completeQuest(q, { prize = null } = {}) {
 
   closeSheet();
   refreshQuests();
+  drawWalk();
   await revealCard(card, coins, streakBonus);
+  await finishWalk(q);
   checkAchievements({ celebrate: true }); // before the level-up, whose button leaves for Me
   gainXP(xp);
   checkAchievements(); // medals for reaching a level
@@ -707,6 +743,7 @@ function showCard(c) {
   if (!c) return;
   let clear = null;
   showModal(`
+    <button class="btn card-share" data-share>${shareIcon()}Share</button>
     <button class="round-btn card-close" data-close aria-label="Close">${icon('close')}</button>
     <div class="card-view">
       <button class="flip" data-flip aria-label="${esc(c.title)}. Flip the card">
@@ -725,6 +762,7 @@ function showCard(c) {
     const still = $('[data-still]', root);
     if (still) clear = MapView.stillMap(still, c);
     $('[data-where]', root)?.addEventListener('click', () => { close(); showScreen('map'); MapView.flyTo(c); });
+    $('[data-share]', root).onclick = () => { close(); openShare(c, { toast }); };
     $('[data-compare]', root)?.addEventListener('click', () => { close(); duels.compare(c); });
   }, { look: `burst card-look r-${c.rarity}` }).then(() => clear?.());
 }
@@ -748,6 +786,7 @@ async function checkSky() {
     // Whatever happened, wait a while before asking again.
     setTimeout(() => { askingWeather = false; }, 5 * 60000);
   }
+  showWeather();
   const fresh = openSkyQuests(state, pos);
   for (const q of fresh) if (!state.settings.quietNearby) toast(`${sticker(q.pin)}<span>${q.when} quest open: <b>${esc(q.title)}</b></span>`, 3200);
   // Draw again only when something opened, closed or changed.
@@ -773,7 +812,8 @@ const temperature = (c) => (state.settings.miles ? `${Math.round(c * 1.8 + 32)}�
 // What sits above the quest list: this week's trail, or the sky.
 function renderSpecial() {
   const box = $('#quest-special');
-  box.innerHTML = questTab === 'weekly' ? trailCardHTML() : questTab === 'global' ? skyHTML() : '';
+  box.innerHTML = questTab === 'weekly' ? trailCardHTML() : questTab === 'global' ? skyHTML() : walkCardHTML();
+  box.querySelector('[data-walk]')?.addEventListener('click', () => { showScreen('map'); openWalk(); });
   box.querySelector('[data-trail]')?.addEventListener('click', () => (trailStatus(state) === 'ready' ? beginTrail() : showTrail()));
 }
 
@@ -874,6 +914,131 @@ async function openTreasure(t, s) {
       <div class="hue" style="--c:#4335d6"><span>${sticker('tab-cards')}</span><b>1 card</b>Rare or better</div></div></div></div>
     <div class="burst-actions"><button class="btn dark block" data-close>Open the card pack</button></div>`, null, { look: 'burst r-legendary' });
   completeQuest({ id: t.id, title: s.place ? `Treasure at ${s.place}` : 'Buried treasure', cat: 'mystery', pin: 'chest', tier: 'trail', xp: CHEST_PRIZE.xp, place: s.place, lat: s.lat, lng: s.lng }, { prize: CHEST_PRIZE });
+}
+
+// =============== A walk that joins quests ===============
+let walkOpen = false; // the panel over the map
+let walkPlans = []; // the walks on offer, until you start one
+let walkPick = 0;
+let walkSig = '';
+const LEFT = ['', 'One quest to go', 'Two quests to go', 'Three quests to go'];
+const walkWords = (m) => walkTime(m / 1000).replace(/^about /, '').replace(/^./, (c) => c.toUpperCase());
+
+function walkCardHTML() {
+  const now = routeNow(state);
+  if (now && !now.next) return ''; // finished: a new one comes tomorrow
+  const [plan] = now ? [] : planWalks(state, pos);
+  if (!now && !plan) return '';
+  return `<button class="group line tap walk-card" data-walk>${sticker('shoe')}<div class="row-main"><b>${now ? 'Your walk' : walkWords(plan.m)}</b><div class="row-sub">${now ? LEFT[now.stops.filter((s) => !s.done).length] : 'Joins up three quests'}</div></div>${coinPill(ROUTE_COINS)}${icon('next')}</button>`;
+}
+
+function openWalk() {
+  if (explore.open) setExplore(false);
+  closeSheet();
+  if (!routeNow(state)?.next) {
+    walkPlans = planWalks(state, pos);
+    walkPick = 0;
+    if (!walkPlans.length) return;
+  }
+  walkOpen = true;
+  walkSig = '';
+  $('#screen-map').classList.add('has-sheet');
+  renderWalk();
+  drawWalk();
+  frameWalk();
+}
+function closeWalk() {
+  if (!walkOpen) return;
+  walkOpen = false;
+  $('#walk-sheet').classList.add('hidden');
+  $('#screen-map').classList.remove('has-sheet');
+  drawWalk();
+}
+// The line and numbers on the map, and the button that brings the panel back.
+function drawWalk() {
+  const now = routeNow(state);
+  const on = !!now?.next;
+  const fab = $('#btn-walk');
+  fab.classList.toggle('hidden', !on);
+  if (on) $('b', fab).textContent = `${now.stops.filter((s) => s.done).length}/${now.stops.length}`;
+  const plan = !on && walkOpen ? walkPlans[walkPick] : null;
+  const number = (quests) => quests.map((q, i) => ({ lat: q.lat, lng: q.lng, n: i + 1 }));
+  MapView.setRoute(on ? { points: now.points, stops: number(now.stops.map((s) => s.quest)) } : plan ? { points: [pos, ...plan.stops], stops: number(plan.stops) } : null);
+}
+function frameWalk() {
+  const now = routeNow(state);
+  const points = now?.next ? [pos, ...now.points.slice(1)] : [pos, ...walkPlans[walkPick].stops];
+  const map = $('#map').getBoundingClientRect();
+  MapView.showPlaces(points, { top: 150, bottom: map.bottom - $('#walk-sheet').getBoundingClientRect().top + 24, left: 48, right: 48 });
+}
+function renderWalk() {
+  const now = routeNow(state);
+  const on = !!now?.next;
+  const plan = on ? null : walkPlans[walkPick];
+  if (!on && !plan) { closeWalk(); return; }
+  const stops = on ? now.stops : plan.stops.map((quest) => ({ quest, done: false }));
+  const here = on && inRange(now.next);
+  const sig = [on, walkPick, here, ...stops.map((s) => (s.done ? 'done' : whereText(s.quest)))].join();
+  if (sig === walkSig) return; // so a tap is never lost to a GPS update
+  walkSig = sig;
+  const title = !on ? walkWords(plan.m) : here ? 'You made it!' : `Next: ${esc(now.next.place || now.next.title)}`;
+  const sub = !on ? `About ${fmtDist(plan.m)}` : here ? 'Check in to finish it' : `${whereText(now.next)} away`;
+  const buttons = !on ? `${walkPlans.length > 1 ? '<button class="btn" data-other>Another</button>' : ''}<button class="btn primary" data-begin>Start walking</button>`
+    : `<button class="btn" data-end>End walk</button><button class="btn primary" data-on>${here ? `${icon('check')}Check in` : `${icon('directions')}Directions`}</button>`;
+  const sheet = $('#walk-sheet');
+  sheet.classList.remove('hidden');
+  sheet.innerHTML = `<div class="walk-top">${sticker('shoe')}<div><b>${title}</b><span>${sub}</span></div>${coinPill(ROUTE_COINS)}<button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
+    <div class="walk-stops">${stops.map((s, i) => `<button data-stop="${i}" class="${s.done ? 'got' : on && s.quest === now.next ? 'next' : ''}" aria-label="Stop ${i + 1}, ${esc(s.quest.title)}">${sticker(questSticker(s.quest))}${s.done ? icon('check') : inRange(s.quest) ? 'Here' : whereText(s.quest)}</button>`).join('')}</div>
+    <div class="walk-go">${buttons}</div>`;
+  const tap = (sel, fn) => { const b = $(sel, sheet); if (b) b.onclick = fn; };
+  tap('[data-close]', closeWalk);
+  tap('[data-other]', () => { walkPick = (walkPick + 1) % walkPlans.length; renderWalk(); drawWalk(); frameWalk(); });
+  tap('[data-begin]', () => {
+    startRoute(state, plan, pos);
+    save(true);
+    renderWalk();
+    drawWalk();
+    toast(`${sticker('shoe')}<span>Finish all three for <b>${ROUTE_COINS} extra coins</b>. Take any streets you like.</span>`, 3200);
+  });
+  tap('[data-end]', () => { state.route = null; save(true); closeWalk(); drawWalk(); });
+  tap('[data-on]', () => { if (here) openQuest(now.next); else openDirections(now.next); });
+  $$('[data-stop]', sheet).forEach((b) => (b.onclick = () => openQuest(stops[+b.dataset.stop].quest)));
+}
+// After a quest: pays out if it was the walk's last stop, otherwise points to the next.
+async function finishWalk(q) {
+  const now = routeNow(state);
+  if (!now?.stops.some((s) => s.quest.id === q.id)) return;
+  if (now.next) { toast(`${sticker('shoe')}<span>Next on your walk: <b>${esc(now.next.place || now.next.title)}</b></span>`, 3000); return; }
+  earnCoins(ROUTE_COINS);
+  addFeed('shoe', `Finished a walk with three quests and got ${ROUTE_COINS} coins`);
+  save(true);
+  await showModal(`${confetti()}<h1 class="burst-title">Walk finished!</h1>
+    <div class="burst-main"><div class="loot">${sticker('shoe')}<div class="loot-row">${now.stops.map((s) => `<div class="hue" style="${catHue(s.quest.cat)}"><span>${sticker(questSticker(s.quest))}</span><b>${esc(s.quest.place || s.quest.title)}</b></div>`).join('')}</div></div></div>
+    <div class="pills"><span class="pill">${sticker('coin')}+${ROUTE_COINS} coins</span></div>
+    <div class="burst-actions"><button class="btn dark block" data-close>Nice!</button></div>`, null, { look: 'burst r-rare' });
+}
+
+// =============== Eggs, and the weather on the map ===============
+function showEggs(top) {
+  openEggs(state, {
+    closed: () => renderScreen(),
+    onHatch: (id) => {
+      const won = hatch(state, id);
+      if (!won) return;
+      addFeed(won.good?.sticker || won.egg.sticker, `Hatched a ${won.egg.name.toLowerCase()} and got ${won.good ? `the ${won.good.name}` : `${won.coins} coins`}`);
+      save(true);
+      renderHUD();
+      showModal(confetti() + hatchedHTML(won), null, { look: `burst r-${won.good ? 'legendary' : 'epic'}` });
+      showEggs(false);
+    },
+  }, top);
+}
+function showWeather() {
+  const w = state.settings.hideWeather ? null : mapWeather(state);
+  const now = $('#weather-now');
+  $('#weather').className = `weather ${w ? w.look : 'hidden'}`;
+  now.classList.toggle('hidden', !w);
+  now.innerHTML = w ? `${sticker(w.look)}${w.name}, ${temperature(w.temp)}` : '';
 }
 
 // =============== Screens ===============
@@ -1040,7 +1205,6 @@ function renderFeed() {
     const n = byDay[key]?.length || 0;
     return `<button class="day ${best ? `has hue r-${best.rarity}` : ''} ${key === journalDay ? 'on' : ''} ${key === dayKey(today) ? 'today' : ''}" data-day="${key}" ${key > dayKey(today) ? 'disabled' : ''} aria-label="${d}, ${n} quest${n === 1 ? '' : 's'}${best ? `, best card ${rarityOf(best.rarity).name}` : ''}">${best ? sticker(questSticker(best)) : ''}<span>${d}</span></button>`;
   };
-  const stat = (name, value, label) => `<div>${sticker(name)}<div><b>${value}</b>${label}</div></div>`;
   const root = $('#feed-content');
   root.innerHTML = `
     ${social ? social.entry('feed') : ''}
@@ -1049,7 +1213,7 @@ function renderFeed() {
     <div class="calendar">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(blanks)}${Array.from({ length: days }, (_, i) => cell(i + 1)).join('')}
       <div class="day-key">${RARITIES.map((r) => `<span class="hue r-${r.id}"><i></i>${r.name}</span>`).join('')}</div></div>
     ${streakHTML()}
-    <div class="stat-row">${stat('shoe', fmtDist(state.walk.totalM), 'Walked')}${stat('tab-cards', state.cards.length, state.cards.length === 1 ? 'Card' : 'Cards')}</div>
+    ${weekGoalHTML(state)}
     <h2>${new Date(`${journalDay}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
     <div class="tickets">${cards.map((c) => ticket({ name: questSticker(c), title: c.title, cat: c.cat, xp: c.xp, sub: `${rarityOf(c.rarity).name} card, ${clock(c.ts)}`, attrs: `data-card="${c.id}"` })).join('')}
       ${events.length ? `<div class="group">${events.map((f) => `<div class="line">${sticker(feedSticker(f))}<div class="row-main">${esc(f.text)}</div><time>${clock(f.ts)}</time></div>`).join('')}</div>` : ''}
@@ -1164,6 +1328,7 @@ function renderMe() {
   root.innerHTML = `
     ${playerCardHTML(li)}
     ${palRow(state)}
+    ${eggRow(state)}
 
     <button class="shop-banner" data-shop><b>Shop</b><span>Hats, companions and more</span>${coinPill(state.coins)}<i aria-hidden="true">${['wizard', 'goldpanda', 'pirate'].map((n) => sticker(n)).join('')}</i></button>
 
@@ -1218,6 +1383,7 @@ function renderMe() {
     <div class="tags">
       ${tag('#2f7cf6', 'Quest nearby', 'Tell me while I’m walking', toggle('Quest nearby', 'data-nearby', !state.settings.quietNearby))}
       ${tag('#4a3fb5', 'Night map', 'Goes dark after sunset', toggle('Night map', 'data-night', !state.settings.alwaysDay))}
+      ${tag('#1f7fb8', 'Weather on the map', 'Rain, snow and fog', toggle('Weather on the map', 'data-weather', !state.settings.hideWeather))}
       ${tag('#8f8f9a', 'Test mode', 'Tap the map to move', toggle('Test mode', 'data-sim', state.settings.simulate))}
       ${tag('#ffc833', 'Units', state.settings.miles ? 'Miles' : 'Kilometres', icon('next'), 'data-units')}
       ${state.settings.preview ? tag('#2fae5b', 'Multiplayer preview', 'Made-up players', toggle('Multiplayer preview', 'data-preview', true)) : ''}
@@ -1238,6 +1404,8 @@ function renderMe() {
   const previewOff = root.querySelector('[data-preview]');
   if (previewOff) previewOff.onclick = () => { state.settings.preview = false; saveState(state, true); location.reload(); };
   root.querySelector('[data-pal]').onclick = () => openPal(state, { hat: hatSticker(), closed: () => renderScreen() });
+  root.querySelector('[data-eggs]').onclick = () => showEggs();
+  root.querySelector('[data-weather]').onclick = () => { state.settings.hideWeather = !state.settings.hideWeather; save(); showWeather(); renderMe(); };
   root.querySelector('[data-night]').onclick = () => { state.settings.alwaysDay = !state.settings.alwaysDay; save(); showNight(); renderMe(); };
   root.querySelector('[data-nearby]').onclick = () => { state.settings.quietNearby = !state.settings.quietNearby; save(); renderMe(); };
   root.querySelector('[data-units]').onclick = () => {
@@ -1369,6 +1537,7 @@ function bindUI() {
   $('#hud-shop').onclick = () => shop.open();
   $('#hud-profile').onclick = () => showScreen('me');
   $('#btn-trail').onclick = () => showTrail();
+  $('#btn-walk').onclick = () => openWalk();
   setInterval(() => document.visibilityState === 'visible' && checkSky(), 60000); // sunset comes whether you move or not
   $('#btn-recenter').onclick = () => MapView.recenter(pos);
   bindExplore();
