@@ -5,12 +5,12 @@ import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
 } from './progress.js';
-import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, swipeRow } from './looks.js';
+import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, stampStrip, swipeRow } from './looks.js';
 import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.6'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.7'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -132,6 +132,7 @@ function setPosition(p, { simulated = false } = {}) {
   trackWalk(pos, simulated);
   if (!mapReady) startMap();
   MapView.setMe(pos);
+  markReady();
   const st = $('#gps-status');
   if (state.settings.simulate) { st.textContent = 'Test mode: tap the map to move'; st.classList.remove('ok'); }
   else if (pos.acc > 60) { st.textContent = `Weak GPS (±${Math.round(pos.acc)} m)`; st.classList.remove('ok'); }
@@ -258,8 +259,14 @@ function startMap() {
   });
 }
 
+// Pins you can check in at right now bounce gently.
+function markReady() {
+  if (mapReady && pos) MapView.setReady((q) => !state.completed[q.id] && inRange(q));
+}
+
 function refreshQuests() {
   if (mapReady) MapView.setQuests(allQuests(state).filter(passesFilters), state.completed, (q) => selectQuest(q.id));
+  markReady();
   if (screen === 'quests') renderQuests();
   renderExplore();
 }
@@ -711,20 +718,22 @@ function renderQuests() {
   const list = $('#quest-list');
   const quests = allQuests(state).filter((q) => q.tier === questTab);
   const doneN = quests.filter((q) => state.completed[q.id]).length;
+  const strip = quests.length > 2; // one or two quests are easy to count in the list
   $('#quest-left').textContent = `${questTab === 'weekly' ? timeLeftWeek() : timeLeftToday()} left`;
   const themes = (ids) => listNames(ids.map((t) => THEMES[t].label));
   $('#quest-note').textContent = {
     daily: `Today’s places: ${themes(themesForDay())}.`,
     weekly: `This week’s places: ${themes(themesForWeek())}. Better cards too.`,
     global: 'Do these anywhere today. Good deeds count too.',
-  }[questTab] + (quests.length ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
+  }[questTab] + (quests.length && !strip ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
+  $('#quest-progress').innerHTML = strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id] })).sort((a, b) => b.done - a.done)) : '';
   $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
     list.innerHTML = `<div class="empty">${sticker('explore')}${pos ? 'Finding quests near you…' : 'Waiting for your location…'}</div>`;
     return;
   }
   list.innerHTML = quests.slice().sort(byDistance).map((q) => ticket({
-    name: questSticker(q), title: q.title, cat: q.cat, xp: questXP(state, q), done: !!state.completed[q.id],
+    name: placeSticker(q), badge: q.tier === 'weekly' ? 'weekly' : '', title: q.title, cat: q.cat, xp: questXP(state, q), done: !!state.completed[q.id],
     sub: state.completed[q.id] ? `${questType(q)}, ${clock(state.completed[q.id])}` : `${questType(q)}, ${q.lat == null ? 'anywhere' : inRange(q) ? 'you’re here' : whereText(q)}`,
     attrs: `data-q="${esc(q.id)}"`,
   })).join('');

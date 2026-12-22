@@ -196,7 +196,9 @@ export function setQuests(quests, completed, onSelect) {
       const el = document.createElement('div');
       el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${PLACE_STICKERS[type]} quest" draggable="false">`;
       el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect(q); });
+      el.firstElementChild.style.setProperty('--i', questMarkers.size % 12);
       m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([q.lng, q.lat]).addTo(map);
+      m.quest = q;
       questMarkers.set(q.id, m);
     }
     const img = m.getElement().firstElementChild;
@@ -205,6 +207,11 @@ export function setQuests(quests, completed, onSelect) {
     img.classList.toggle('done', done);
   }
   for (const [id, m] of questMarkers) if (!keep.has(id)) { m.remove(); questMarkers.delete(id); }
+}
+
+// isReady(quest) says which pins the player can finish from where they stand.
+export function setReady(isReady) {
+  for (const m of questMarkers.values()) m.getElement().classList.toggle('ready', isReady(m.quest));
 }
 
 export function resize() { if (map) map.resize(); }
