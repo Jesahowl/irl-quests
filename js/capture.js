@@ -1,5 +1,5 @@
 // Timed captures: a quest at a place is captured by staying near its pin for a while. No screens in here.
-// state.capture holds { ms: time spent there, at: when you were last there, here: still there, won: how the pairs game went } for each quest.
+// state.capture holds { ms: time spent there, at: when you were last there, here: still there } for each quest.
 
 const TIME_MS = { weekly: 120e3 }; // bigger quests take longer
 const USUAL_MS = 60e3;
@@ -9,12 +9,12 @@ const GAP_MS = 5 * 60e3;
 
 export const captureMs = (q) => TIME_MS[q.tier] || USUAL_MS;
 
-// Where a quest's capture is up to. won: null, 'first' (first try) or 'later'.
+// Where a quest's capture is up to.
 export function captureNow(state, q) {
   const c = state.capture[q.id];
   const need = captureMs(q);
   const ms = Math.min(need, c?.ms || 0);
-  return { left: need - ms, part: ms / need, full: ms >= need, won: c?.won || null };
+  return { left: need - ms, part: ms / need, full: ms >= need };
 }
 
 // Counts the time since the last call. open: every quest you could still capture. isHere(quest): are you at its pin?
@@ -43,11 +43,6 @@ export function countCaptures(state, open, isHere, now = Date.now()) {
     c.here = true;
   }
   return { filled, changed };
-}
-
-export function pairsWon(state, q, firstTry) {
-  const c = state.capture[q.id] ||= { ms: 0, at: Date.now(), here: false };
-  c.won = firstTry ? 'first' : 'later';
 }
 
 // 0:42

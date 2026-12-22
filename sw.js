@@ -16,7 +16,7 @@ const OBJECTS = [
 const TABS = ['map', 'quests', 'cards', 'feed', 'me'];
 const SHELL = [
   './', './index.html', './css/app.css', './css/duel.css', './css/glass.css', './css/shop.css', './css/trail.css', './css/collection.css', './css/walks.css', './manifest.webmanifest',
-  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/map.js', './js/map-style.js', './js/looks.js', './js/duel.js', './js/duel-rules.js', './js/coins.js', './js/shop.js', './js/sky.js', './js/trail.js', './js/page.js', './js/sets.js', './js/collection.js', './js/companion.js', './js/daily-chest.js', './js/pairs.js', './js/capture.js', './js/eggs.js', './js/week-goal.js', './js/route.js', './js/share.js', './js/social.js', './js/social-sample.js', './css/social.css',
+  './js/main.js', './js/store.js', './js/util.js', './js/quests.js', './js/progress.js', './js/map.js', './js/map-style.js', './js/looks.js', './js/duel.js', './js/duel-rules.js', './js/coins.js', './js/shop.js', './js/sky.js', './js/trail.js', './js/page.js', './js/sets.js', './js/collection.js', './js/companion.js', './js/daily-chest.js', './js/capture.js', './js/eggs.js', './js/week-goal.js', './js/route.js', './js/share.js', './js/social.js', './js/social-sample.js', './css/social.css',
   './vendor/maplibre/maplibre-gl.js', './vendor/maplibre/maplibre-gl.css',
   './icons/icon-192.png', './icons/apple-touch-icon.png',
   ...STICKERS.flatMap((n) => [`./icons/pins/${n}.svg`, `./icons/stickers/${n}.svg`]),

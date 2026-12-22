@@ -1,32 +1,4 @@
-/* The pairs game, walks that join quests, eggs, the weekly walking goal, weather on the map and sharing a card. */
-
-/* ---------- The pairs game ---------- */
-.pairs .shop-page { position: relative; display: flex; flex-direction: column; height: 100dvh; min-height: 440px; }
-.pairs .page-intro { margin-bottom: 11px; }
-.pairs-time { --c: #1c7a3e; display: flex; align-items: center; gap: 11px; padding: 10px 15px; border-radius: 22px; font-size: 16px; font-weight: 700; white-space: nowrap; background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
-.pairs-time b { min-width: 38px; font-variant-numeric: tabular-nums; }
-.pairs-time .pal-bar { flex: 1; margin: 0; }
-.pairs-time .pal-bar i { background: var(--c); transition: width .25s linear; }
-.hurry .pairs-time { --c: #c2410c; }
-.hurry .pairs-time b { color: #b3380a; }
-.pairs-grid { flex: 1; min-height: 0; max-height: 560px; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 14px; }
-.pair { min-width: 0; perspective: 700px; }
-.pair > span { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .32s cubic-bezier(.3, .7, .3, 1.1); }
-.pair.up > span { transform: rotateY(180deg); }
-.pair i { position: absolute; inset: 0; display: grid; place-items: center; border: 5px solid #fff; border-radius: 20px; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: 0 6px 14px rgba(40, 30, 110, .2); }
-.pair .stk { width: 74%; height: 74%; object-fit: contain; }
-.pair-back { background: repeating-conic-gradient(from 5deg, #6f5ff5 0 11deg, #5b4cf5 11deg 22deg); }
-.pair .pair-back .stk { width: 56%; height: 56%; }
-.pair-face { transform: rotateY(180deg); background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 11deg, var(--m) 11deg 22deg); }
-.pair.ok .pair-face { border-color: #2f9d57; }
-.pairs.won .pair { animation: pair-win .5s ease-out; }
-@keyframes pair-win { 40% { transform: scale(1.07) rotate(-2deg); } }
-.pairs-over { position: absolute; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(226, 222, 250, .72); animation: fade-in .2s; }
-.pairs-over > div { width: 100%; max-width: 330px; padding: 20px 20px 18px; border-radius: 30px; text-align: center; background: #fff; box-shadow: 0 14px 40px rgba(50, 40, 120, .3); }
-.pairs-over .stk { display: block; margin: 0 auto; width: 86px; height: 86px; }
-.pairs-over h2 { margin: 4px 0; font-size: 25px; }
-.pairs-over p { margin-bottom: 15px; font-size: 16px; line-height: 21px; color: var(--muted); }
-@keyframes fade-in { from { opacity: 0; } }
+/* Timed captures, walks that join quests, eggs, the weekly walking goal, weather on the map and sharing a card. */
 
 /* ---------- A walk that joins quests ---------- */
 .group.walk-card { margin: 0; }
@@ -132,9 +104,6 @@ body:has(.toast) .weather-now { visibility: hidden; }
 .share-go .ico { width: 21px; height: 21px; }
 
 @media (max-width: 350px) {
-  .pairs-grid { gap: 8px; }
-  .pairs .page-intro { font-size: 15px; line-height: 19px; }
-  .pair i { border-width: 4px; border-radius: 16px; }
   .walk-top { gap: 7px; }
   .walk-top > .stk { width: 38px; height: 38px; }
   .walk-top b { font-size: 16.5px; line-height: 20px; }
@@ -150,18 +119,16 @@ body:has(.toast) .weather-now { visibility: hidden; }
 }
 @media (max-height: 620px) { .card-share { width: 44px; padding: 0; gap: 0; font-size: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .weather i, .egg-stage.ready > div, .pairs.won .pair { animation: none; }
-  .pair > span { transition: none; }
+  .weather i, .egg-stage.ready > div { animation: none; }
 }
 
 /* ---------- Timed captures ---------- */
 .cap { margin: 0 0 11px; }
+.cap + .qp-actions:not(:has(button)) { display: none; }
 .cap > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; line-height: 20px; font-weight: 700; }
 .cap b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .cap .pal-bar { height: 12px; border-radius: 6px; }
 .cap .pal-bar i { border-radius: 6px; background: var(--c); transition: width 1s linear; }
-[data-cap-note] b { color: var(--text); font-variant-numeric: tabular-nums; }
-.qp-main:disabled { opacity: .55; }
 /* A ring on the ground around the pin fills up as you capture it. */
 .capturing::before { content: ''; position: absolute; left: 50%; bottom: -30px; width: 104px; height: 60px; border-radius: 50%; transform: translateX(-50%); pointer-events: none; background: conic-gradient(var(--c) var(--part), rgba(50, 40, 120, .3) 0); -webkit-mask: radial-gradient(closest-side, transparent 76%, #000 78%); mask: radial-gradient(closest-side, transparent 76%, #000 78%); }
 .capturing .pin { position: relative; }

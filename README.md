@@ -22,7 +22,6 @@ Once GitHub Pages is on (see below), open **https://jesahowl.github.io/irl-quest
 - **Companions** (`js/companion.js`): each one grows from cub to explorer (15 km) to champion (40 km) as you walk with it, and starts finding extra items.
 - **Daily chest** (`js/daily-chest.js`): opens after four daily quests, with 25 coins and an item.
 - **Night map** (`js/map-style.js`): the map goes dark after sunset. It can be turned off in Settings.
-- **The pairs game** (`js/pairs.js`): a one-minute memory game that every quest needs. At a place you can play it while the capture runs. Winning on the first try pays 15 extra coins. If time runs out, try again as often as you like.
 - **Walks** (`js/route.js`): joins three nearby quests into one walk, for 30 extra coins when all three are done. Distances are straight lines with a bit added for streets.
 - **Eggs** (`js/eggs.js`): found about every 2.5 km and hatched by walking 2, 3 or 5 km. They hold coins, a hat or a companion.
 - **Weekly walking goal** (`js/week-goal.js`): 10 km from Monday to Sunday pays 50 coins.

@@ -13,8 +13,7 @@ import { createCollection } from './collection.js';
 import { setsToClaim } from './sets.js';
 import { startPal, walkPal, palRow, openPal, grewHTML, palWalked, stageOf } from './companion.js';
 import { chestNow, openChest, CHEST_COINS } from './daily-chest.js';
-import { playPairs, FIRST_TRY_COINS } from './pairs.js';
-import { captureMs, captureNow, countCaptures, pairsWon, clockLeft } from './capture.js';
+import { captureMs, captureNow, countCaptures, clockLeft } from './capture.js';
 import { startEggs, walkEggs, eggRow, openEggs, hatch, hatchedHTML } from './eggs.js';
 import { walkWeek, weekGoalHTML, GOAL_M, GOAL_COINS } from './week-goal.js';
 import { planWalks, startRoute, routeNow, ROUTE_COINS } from './route.js';
@@ -459,7 +458,7 @@ function applyFilters() {
 function updateExploreButton() {
   const q = exploreQuest();
   if (!q) return;
-  $('#ex-go').textContent = state.completed[q.id] ? 'View your card' : q.lat == null ? 'Open quest' : inRange(q) ? 'You’re here! Capture it' : 'Take me there';
+  $('#ex-go').textContent = state.completed[q.id] ? 'View your card' : q.lat == null ? 'Open quest' : inRange(q) ? 'You’re here! See the timer' : 'Take me there';
 }
 
 // The button under the cards: walking directions, or the quest itself once you're there.
@@ -576,7 +575,7 @@ function questPopHTML(q) {
         <div class="qp-actions">
           ${done ? '<button class="btn qp-main" data-view>View your card</button>'
             : q.lat == null ? `<button class="btn qp-main" data-go>${icon('check')}Mark done</button>`
-            : inRange(q) ? (captureNow(state, q).won ? `<button class="btn qp-main" disabled>${icon('check')}Pairs found</button>` : '<button class="btn qp-main" data-go>Find the pairs</button>')
+            : inRange(q) ? '' // it finishes by itself
             : `<button class="btn qp-main" data-dir>${icon('directions')}Get directions</button>`}
         </div>
       </div>
@@ -586,7 +585,7 @@ function questPopHTML(q) {
 function bindQuestPop(root, q, close) {
   const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
   on('[data-close]', () => close());
-  on('[data-go]', () => { close(); checkIn(q); });
+  on('[data-go]', () => { close(); markDone(q); });
   on('[data-dir]', () => openDirections(q));
   on('[data-view]', () => { close(); showCard(foundCards(state).find((c) => c.questId === q.id)); });
 }
@@ -596,7 +595,7 @@ function renderSheet() {
   const q = findQuest(state, selectedQuestId);
   if (!q) { closeSheet(); return; }
   // Leave the buttons alone when nothing on the card changed, so a tap is never lost to a GPS update.
-  const sig = [q.id, whereText(q), timeLeftToday(), !!state.completed[q.id], captureNow(state, q).won].join();
+  const sig = [q.id, whereText(q), timeLeftToday(), !!state.completed[q.id]].join();
   if (sig === sheetSig) return;
   sheetSig = sig;
   const sheet = $('#map-sheet');
@@ -611,20 +610,10 @@ function openAnywhere(q) {
 }
 
 // =============== Completing a quest ===============
-// Being at the pin is the proof. A quest at a place needs two things, in either order: time spent there
-// (see capture.js) and the pairs game. An anywhere quest only needs the game.
-function checkIn(q) {
-  if (state.completed[q.id] || !canFinish(q)) return;
-  if (q.lat == null) {
-    playPairs(q, () => 'Match all six pairs to finish your quest.', (firstTry) => completeQuest(q, { bonus: firstTry ? FIRST_TRY_COINS : 0 }));
-    return;
-  }
-  playPairs(q, () => `<span data-cap-note="${esc(q.id)}">${captureNote(q)}</span>`, (firstTry) => {
-    pairsWon(state, q, firstTry);
-    save(true);
-    if (!captureNow(state, q).full) openQuest(q); // shows how much longer to stay
-    finishCaptures();
-  });
+// Being at the pin is the proof: a quest at a place finishes by itself once you've stayed long enough (see capture.js).
+// This is for the anywhere quests, which you mark as done.
+function markDone(q) {
+  if (!state.completed[q.id] && canFinish(q)) completeQuest(q);
 }
 
 const minutes = (q) => { const m = captureMs(q) / 60e3; return `${m} minute${m === 1 ? '' : 's'}`; };
@@ -634,11 +623,6 @@ function captureLabel(q) {
   if (c.full) return 'Captured!';
   if (inRange(q)) return 'Capturing, stay close';
   return c.part ? 'Paused, go back to the pin' : `Stay ${minutes(q)} to capture it`;
-}
-function captureNote(q) {
-  const c = captureNow(state, q);
-  if (c.full) return 'Captured! Match all six pairs to finish your quest.';
-  return inRange(q) ? `Capturing, <b>${clockLeft(c.left)}</b> to go. Match all six pairs while you wait.` : 'You’ve moved too far away. Head back to the pin to keep capturing.';
 }
 const captureBar = (q) => {
   const c = captureNow(state, q);
@@ -656,7 +640,6 @@ function captureTick() {
   const here = open.some((q) => inRange(q));
   if (changed || filled.length || (here && ++unsaved >= SAVE_EVERY)) { unsaved = 0; save(); }
   if (here || changed) { markReady(); showCaptures(); }
-  for (const q of filled) if (!captureNow(state, q).won && !$('[data-cap-note]')) toast(`${sticker(questSticker(q))}<span><b>Captured!</b> Now find the pairs to finish it.</span>`, 3200);
   finishCaptures();
 }
 function showCaptures() {
@@ -668,22 +651,15 @@ function showCaptures() {
     $('b', el).textContent = clockLeft(c.left);
     $('i', el).style.width = `${c.part * 100}%`;
   });
-  $$('[data-cap-note]').forEach((el) => {
-    const q = findQuest(state, el.dataset.capNote);
-    if (q) el.innerHTML = captureNote(q);
-  });
 }
-// Quests with their time up and their pairs found, one at a time and never over another screen.
+// Quests with their time up, one at a time and never over another screen.
 let finishing = false;
 async function finishCaptures() {
   if (finishing || $('.overlay:not(.hidden)')) return;
-  const q = allQuests(state).find((x) => {
-    const c = x.lat != null && !state.completed[x.id] && captureNow(state, x);
-    return c && c.full && c.won;
-  });
+  const q = allQuests(state).find((x) => x.lat != null && !state.completed[x.id] && captureNow(state, x).full);
   if (!q) return;
   finishing = true;
-  try { await completeQuest(q, { bonus: captureNow(state, q).won === 'first' ? FIRST_TRY_COINS : 0 }); } finally { finishing = false; }
+  try { await completeQuest(q); } finally { finishing = false; }
 }
 // Coming back to the game: find out where you are before counting the time you were gone.
 // Starting the watch again asks for a new reading, even if you haven't moved.
@@ -696,12 +672,10 @@ function recheckPosition() {
 
 function canFinish(q) {
   if (q.until && q.until < Date.now()) { toast('That one has just closed. Look out for the next.'); refreshQuests(); return false; }
-  if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return false; }
   return true;
 }
 
-// bonus: extra coins from the mini game. A quest that closes, or a GPS wobble, during the game doesn't cost you the win.
-async function completeQuest(q, { prize = null, bonus = 0 } = {}) {
+async function completeQuest(q, { prize = null } = {}) {
   if (state.completed[q.id]) return;
 
   const charm = !prize && (state.luckyCharm || 0) > 0;
@@ -726,7 +700,7 @@ async function completeQuest(q, { prize = null, bonus = 0 } = {}) {
   const today = dayKey();
   const firstToday = !state.activeDays.includes(today);
   if (firstToday) state.activeDays.push(today);
-  const coins = (prize?.coins ?? questCoins(q)) + bonus;
+  const coins = prize?.coins ?? questCoins(q);
   const streakBonus = firstToday ? streakCoins(streak(state)) : 0;
   earnCoins(coins + streakBonus);
   addFeed(questSticker(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
@@ -1064,9 +1038,9 @@ function renderWalk() {
   if (sig === walkSig) return; // so a tap is never lost to a GPS update
   walkSig = sig;
   const title = !on ? walkWords(plan.m) : here ? 'You made it!' : `Next: ${esc(now.next.place || now.next.title)}`;
-  const sub = !on ? `About ${fmtDist(plan.m)}` : here ? 'Capture it to finish' : `${whereText(now.next)} away`;
+  const sub = !on ? `About ${fmtDist(plan.m)}` : here ? 'Stay close to capture it' : `${whereText(now.next)} away`;
   const buttons = !on ? `${walkPlans.length > 1 ? '<button class="btn" data-other>Another</button>' : ''}<button class="btn primary" data-begin>Start walking</button>`
-    : `<button class="btn" data-end>End walk</button><button class="btn primary" data-on>${here ? `Capture it` : `${icon('directions')}Directions`}</button>`;
+    : `<button class="btn" data-end>End walk</button><button class="btn primary" data-on>${here ? `See the timer` : `${icon('directions')}Directions`}</button>`;
   const sheet = $('#walk-sheet');
   sheet.classList.remove('hidden');
   sheet.innerHTML = `<div class="walk-top">${sticker('shoe')}<div><b>${title}</b><span>${sub}</span></div>${coinPill(ROUTE_COINS)}<button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
