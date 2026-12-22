@@ -96,7 +96,13 @@ export function createDuels(game) {
           <p>The higher number wins the place. If they match, the less rare card wins it.</p>
           <p>Win more places than your rival to win ${PRIZE_XP} XP, up to ${PRIZES_A_DAY} times a day. You never lose a card.</p>
         </div>`
-      : `<div class="empty">${sticker('tab-cards')}You need ${PLACES} cards to duel, and you have ${state.cards.length}. Finish ${plural(PLACES - state.cards.length, 'more quest')} to start.</div>`}`);
+      : `<section class="group no-team">
+          <div class="no-team-cards">${Array.from({ length: PLACES }, (_, i) => (mine[i] ? `<div class="have">${mini(mine[i])}</div>` : `<div>${i + 1}</div>`)).join('')}</div>
+          <h2>${plural(PLACES - mine.length, 'more card')} to duel</h2><p>Finish ${plural(PLACES - mine.length, 'quest')} to fill your team.</p><button class="btn primary" data-find>Find a quest</button>
+        </section>
+        <h2>Waiting for you</h2>
+        <div class="rivals">${RIVALS.map((r) => `<div class="hue" style="--c:${r.colour}"><span class="rival-pic">${sticker(r.sticker)}<em>${r.level}</em></span><b>${r.name}</b></div>`).join('')}</div>`}`);
+    on('[data-find]', () => { close(); game.findQuest(); });
     on('[data-close]', close);
     on('[data-team]', () => editTeam());
     on('[data-rival]', (b) => start(rivals[b.dataset.rival]));
@@ -224,17 +230,23 @@ export function createDuels(game) {
     const key = won || lost ? STATS.filter((s) => winnerAt(s.id, mine[s.id], theirs[s.id]) === side).sort((a, b) => gap(a) - gap(b))[0] : null;
     let hero = `<div class="burst-sticker">${sticker(rival.sticker)}</div>`;
     let story = 'Nobody took more places. Try a rematch.';
+    let tied = false;
     if (key) {
       const [a, b] = won ? [mine[key.id], theirs[key.id]] : [theirs[key.id], mine[key.id]];
       const [x, y] = [statsOf(a)[key.id], statsOf(b)[key.id]];
-      hero = tradingCard({ name: questSticker(a), title: a.title, hue: 'r-' + a.rarity, photoKey: a.photoKey, cls: 'big', el: 'div', tag: rarityOf(a.rarity).name, foot: statStrip(a) });
-      story = x === y ? `Both had ${key.name} ${x}, and the less rare card wins a match.` : `${esc(a.title)} had ${key.name} ${x} against ${y}.`;
+      tied = x === y;
+      if (lost) {
+        // Who beat you, and the two cards that decided it: yours first.
+        hero = `<div class="rival-wins">${sticker(rival.sticker)}${sticker('star')}${sticker('star')}</div>
+          <div class="decider">${mini(b, `<b class="lane-number">${y}</b>`, 'div')}<span>${statIcon(key.id)}${key.name}</span>${mini(a, `<b class="lane-number">${x}</b>`, 'div')}</div>`;
+      } else hero = tradingCard({ name: questSticker(a), title: a.title, hue: 'r-' + a.rarity, photoKey: a.photoKey, cls: 'big', el: 'div', tag: rarityOf(a.rarity).name, foot: statStrip(a) });
+      story = tied ? `Both had ${key.name} ${x}, and the less rare card wins a match.` : `${esc(a.title)} had ${key.name} ${x} against ${y}.`;
     }
     const n = prizesLeft();
     draw(`result ${won ? 'won' : ''}`, `${won ? game.confetti() : ''}
-      <h1 tabindex="-1">${won ? 'You win!' : lost ? `${rival.name} wins` : 'It’s a draw'}</h1>
+      <h1 tabindex="-1">${won ? 'You win!' : lost ? `${rival.name} wins!` : 'It’s a draw'}</h1>
       <p class="burst-text">${won ? `You beat ${rival.name} ${score.you} to ${score.rival}` : lost ? `They took ${plural(score.rival, 'place')}, you took ${score.you || 'none'}` : `${score.you} each with ${rival.name}`}</p>
-      <div class="burst-main">${hero}<p class="burst-text">${story}</p></div>
+      <div class="burst-main">${hero}${lost && !tied ? '' : `<p class="burst-text">${story}</p>`}</div>
       <div class="pills">${prize ? `<span class="pill">${sticker('star')}+${prize} XP</span>` : ''}<span class="pill">${sticker('tab-cards')}Cards kept</span></div>
       <p class="duel-note">${won && !prize ? 'You’ve had today’s prizes. Come back tomorrow for more.' : n ? `${plural(n, 'prize')} left today` : prize ? 'That was today’s last prize.' : 'No prizes left today'}</p>
       <div class="burst-actions"><button class="btn dark block" data-again>Duel again</button><button class="btn block" data-close>Done</button></div>`);
