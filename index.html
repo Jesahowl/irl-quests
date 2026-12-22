@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="css/duel.css" />
   <link rel="stylesheet" href="css/glass.css" />
   <link rel="stylesheet" href="css/shop.css" />
+  <link rel="stylesheet" href="css/trail.css" />
   <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
   <link rel="modulepreload" href="js/main.js" />
   <link rel="modulepreload" href="js/looks.js" />
@@ -26,6 +27,8 @@
   <link rel="modulepreload" href="js/util.js" />
   <link rel="modulepreload" href="js/coins.js" />
   <link rel="modulepreload" href="js/shop.js" />
+  <link rel="modulepreload" href="js/sky.js" />
+  <link rel="modulepreload" href="js/trail.js" />
   <link rel="modulepreload" href="js/map.js" />
   <link rel="modulepreload" href="js/map-style.js" />
   <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
@@ -51,6 +54,7 @@
         <div id="map"></div>
         <div id="gps-status" class="gps-status">Finding you…</div>
         <button id="btn-recenter" class="fab fab-recenter" aria-label="Center the map on me"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></button>
+        <button id="btn-trail" class="fab fab-trail hidden" aria-label="Your treasure trail"><img src="./icons/stickers/chest.svg" alt="" /><b></b></button>
         <button id="btn-explore" class="explore-btn"><img src="./icons/stickers/explore.svg" alt="" />Explore <b id="btn-explore-count"></b></button>
         <div id="map-sheet" class="map-sheet quest-pop hue hidden"></div>
         <div id="explore" class="explore hidden">
@@ -85,6 +89,7 @@
             <button data-tab="global">Anywhere</button>
           </div>
           <p class="quest-note" id="quest-note"></p>
+          <div id="quest-special"></div>
           <div id="quest-progress"></div>
           <div id="quest-social"></div>
           <div id="quest-list" class="tickets"></div>

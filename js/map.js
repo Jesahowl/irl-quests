@@ -53,7 +53,7 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2), // 3x screens draw over twice the pixels for little visible gain
     refreshExpiredTiles: false,
   });
-  map.on('style.load', () => { addTrees(map); drawReach(); });
+  map.on('style.load', () => { addTrees(map); drawReach(); drawTrail(); });
   map.on('zoom', () => map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 14.4)); // labels would pile up
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
@@ -116,12 +116,52 @@ function drawReach() {
   map.addLayer({ id: 'reach-line', type: 'line', source: 'reach', paint: { 'line-color': '#5b4cf5', 'line-width': 2.5, 'line-dasharray': [2.4, 1.6] } });
 }
 
+// ---------- A treasure trail: the stops you've found, and the circle to search for the next ----------
+let trail = null; // { found: [{lat,lng}], area: {lat,lng,m} | null, spot: {lat,lng} | null }
+let trailMarkers = [];
+const line = (points) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points.map((p) => [p.lng, p.lat]) } });
+function trailShapes() {
+  const features = [];
+  if (trail?.area) features.push({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 65 }, (_, i) => { const p = offset(trail.area, trail.area.m, (i % 64) * 5.625); return [p.lng, p.lat]; })] } });
+  if (trail?.found.length > 1) features.push(line(trail.found));
+  return { type: 'FeatureCollection', features };
+}
+function drawTrail() {
+  if (map.getSource('trail')) return;
+  map.addSource('trail', { type: 'geojson', data: trailShapes() });
+  const only = (type) => ['==', ['geometry-type'], type];
+  map.addLayer({ id: 'trail-fill', type: 'fill', source: 'trail', filter: only('Polygon'), paint: { 'fill-color': '#ffb300', 'fill-opacity': 0.22 } });
+  map.addLayer({ id: 'trail-edge', type: 'line', source: 'trail', filter: only('Polygon'), paint: { 'line-color': '#c77700', 'line-width': 3, 'line-dasharray': [2, 1.6] } });
+  map.addLayer({ id: 'trail-line', type: 'line', source: 'trail', filter: only('LineString'), layout: { 'line-cap': 'round' }, paint: { 'line-color': '#c77700', 'line-width': 4, 'line-dasharray': [0.1, 2.2] } });
+}
+export function setTrail(next, onTap) {
+  if (!map) return;
+  trail = next;
+  map.getSource('trail')?.setData(trailShapes());
+  trailMarkers.forEach((m) => m.remove());
+  const put = (p, name, cls) => {
+    const el = document.createElement('div');
+    el.innerHTML = `<img class="pin ${cls}" src="${pinSrc(name)}" alt="Treasure trail" draggable="false">`;
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); onTap(); });
+    return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([p.lng, p.lat]).addTo(map);
+  };
+  trailMarkers = !trail ? [] : [...trail.found.map((p) => put(p, 'done', 'done')), ...(trail.spot ? [put(trail.spot, 'chest', '')] : [])];
+}
+// Fit a circle into the part of the map that's free. pad: pixels covered on each side.
+export function showArea(a, pad) {
+  if (!map) return;
+  following = false;
+  const c = [0, 90, 180, 270].map((d) => offset(a, a.m, d));
+  map.fitBounds([[c[3].lng, c[2].lat], [c[1].lng, c[0].lat]], { padding: pad, maxZoom: 16.5, duration: 800 });
+}
+
 // A small still map for the back of a card. Returns a function that clears it away, or null if the map hasn't loaded.
 export function stillMap(container, p) {
   if (!map?.isStyleLoaded()) return null;
   const style = map.getStyle();
-  style.layers = style.layers.filter((l) => l.source !== 'reach');
+  style.layers = style.layers.filter((l) => !['reach', 'trail'].includes(l.source));
   delete style.sources.reach;
+  delete style.sources.trail;
   const still = new maplibregl.Map({ container, style, center: [p.lng, p.lat], zoom: 15.2, interactive: false, attributionControl: { compact: true }, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
   still.setPadding({ top: 40 }); // the pin stands above the spot, so the spot sits a little below the middle
   still.on('style.load', () => addTrees(still));

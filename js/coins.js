@@ -3,7 +3,7 @@ import { dayKey } from './util.js';
 
 // ---------- Earning ----------
 const QUEST_COINS = { daily: 10, weekly: 40, global: 5 };
-export const questCoins = (q) => QUEST_COINS[q.tier] ?? QUEST_COINS.daily;
+export const questCoins = (q) => (q.cat === 'sky' ? 15 : q.tier === 'trail' ? 0 : QUEST_COINS[q.tier] ?? QUEST_COINS.daily);
 export const DUEL_COINS = { pip: 5, hoot: 10, stripes: 20 };
 export const WINS_TO_KEEP = 5; // wins against one rival before you keep their prize
 // Paid once a day, with the first quest that keeps the streak going.
