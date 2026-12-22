@@ -54,6 +54,7 @@ export async function initMap(container, center, { onTap, avatar, radius } = {})
     refreshExpiredTiles: false,
   });
   map.on('style.load', () => { addTrees(map); drawReach(); });
+  map.on('zoom', () => map.getContainer().classList.toggle('zoomed-out', map.getZoom() < 14.4)); // labels would pile up
   map.on('dragstart', () => { following = false; });
   map.on('click', (e) => { if (onMapTap) onMapTap({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
 
@@ -134,7 +135,7 @@ export function setQuests(quests, completed, onSelect) {
     if (!m) {
       const type = questSticker(q);
       const el = document.createElement('div');
-      el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${PLACE_STICKERS[type]} quest" draggable="false">`;
+      el.innerHTML = `<img class="pin${type === 'weekly' ? ' weekly' : ''}" alt="${PLACE_STICKERS[type]} quest" draggable="false"><span class="pin-label"></span>`;
       el.addEventListener('click', (ev) => { ev.stopPropagation(); onSelect(q); });
       el.firstElementChild.style.setProperty('--i', questMarkers.size % 12);
       m = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 4] }).setLngLat([q.lng, q.lat]).addTo(map);
@@ -149,9 +150,19 @@ export function setQuests(quests, completed, onSelect) {
   for (const [id, m] of questMarkers) if (!keep.has(id)) { m.remove(); questMarkers.delete(id); }
 }
 
-// isReady(quest) says which pins the player can finish from where they stand.
-export function setReady(isReady) {
-  for (const m of questMarkers.values()) m.getElement().classList.toggle('ready', isReady(m.quest));
+// Each pin's distance, with the closest quest standing out. describe(quest) gives { away, name, ready, hue },
+// or null for a finished quest. Runs with every GPS reading, so it only touches what changed.
+export function setNear(describe) {
+  const list = [...questMarkers.values()].map((m) => ({ el: m.getElement(), info: describe(m.quest) }));
+  const next = list.filter((x) => x.info).sort((a, b) => a.info.metres - b.info.metres)[0];
+  for (const x of list) {
+    const label = x.el.lastElementChild;
+    const text = !x.info ? '' : x === next ? `${x.info.name}, ${x.info.away}` : x.info.away;
+    if (label.textContent !== text) label.textContent = text;
+    x.el.classList.toggle('ready', !!x.info?.ready);
+    x.el.classList.toggle('next', x === next);
+    if (x === next) x.el.style.setProperty('--c', x.info.hue);
+  }
 }
 
 export function resize() { if (map) map.resize(); }
