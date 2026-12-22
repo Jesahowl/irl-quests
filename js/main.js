@@ -5,15 +5,18 @@ import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
 } from './progress.js';
-import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
+import { sticker, stickerSrc, coinPill, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
+import { questCoins, streakCoins, startCoins, useSavers, goods, owns, GOODS, MAX_SAVERS } from './coins.js';
+import { createShop } from './shop.js';
 import { createDuels, statStrip, statBars } from './duel.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.14'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.15'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
 updateOldQuests(state);
+startCoins(state);
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
 let lastRevealPos = null;
@@ -80,7 +83,9 @@ const OLD_FEED_ICONS = {
   '🏆': 'crown', '🌳': 'nature', '🏪': 'local', '😇': 'deed', '📅': 'weekly', '⭐': 'star', '🌟': 'cape', '🏔️': 'view', '🌈': 'tab-map',
 };
 const feedSticker = (f) => (f.icon === 'camera' ? 'magnifier' : /^[a-z-]+$/.test(f.icon) ? f.icon : OLD_FEED_ICONS[f.icon] || 'explore');
-const avatarSticker = () => AVATARS[state.player?.avatar] || 'explore';
+const avatarSticker = () => AVATARS[state.player?.avatar] || goods(state.player?.avatar)?.sticker || 'explore';
+// A hat from the shop goes over the head gear, which still gives its bonus.
+const hatSticker = () => (goods(state.wear.hat) || GEAR.find((g) => g.id === state.equipped.head))?.sticker;
 
 // =============== XP & progress ===============
 function gainXP(amount, reason) {
@@ -91,6 +96,8 @@ function gainXP(amount, reason) {
   renderHUD();
   return amount;
 }
+
+function earnCoins(n) { state.coins += n; renderHUD(); }
 
 const reward = (name, colour, title, sub) => `<div class="hue" style="--c:${colour}"><span>${sticker(name)}</span><div><b>${esc(title)}</b>${esc(sub)}</div></div>`;
 function onLevelUp(L) {
@@ -144,8 +151,11 @@ function setPosition(p, { simulated = false } = {}) {
   pos = { lat: p.lat, lng: p.lng, acc: p.acc ?? 10, ts: Date.now() };
   state.lastPos = { lat: pos.lat, lng: pos.lng };
   trackWalk(pos, simulated);
-  if (!mapReady) startMap();
+  const first = !mapReady;
+  if (first) startMap();
+  if (first) renderHUD(); // dresses your companion on the new map
   MapView.setMe(pos);
+  if (state.wear.trail) MapView.dropLeaves(pos);
   markReady();
   const st = $('#gps-status');
   if (state.settings.simulate) { st.textContent = 'Test mode: tap the map to move'; st.classList.remove('ok'); }
@@ -496,7 +506,7 @@ function questPopHTML(q) {
   const done = state.completed[q.id];
   return `
     <div class="qp-frame">
-      <div class="qp-top"><span>${questKind(q)}</span><button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
+      <div class="qp-top"><span>${questKind(q)}</span>${done ? '' : coinPill(questCoins(q))}<button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="qp-art">${sticker(questSticker(q))}<h3>${esc(q.title)}</h3></div>
       <div class="qp-body">
         <p>${esc(q.desc)}</p>
@@ -553,6 +563,7 @@ async function completeQuest(q) {
   let xp = questXP(state, q) + rarityOf(rarity).xp;
   if (state.compassActive) { xp *= 2; state.compassActive = false; }
 
+  coverMissedDays(); // before today counts
   const ts = Date.now();
   const card = {
     id: uid(), questId: q.id, title: q.title, cat: q.cat, tier: q.tier, rarity,
@@ -563,13 +574,17 @@ async function completeQuest(q) {
   state.completed[q.id] = Date.now();
   freshStamp = q.id;
   const today = dayKey();
-  if (!state.activeDays.includes(today)) state.activeDays.push(today);
+  const firstToday = !state.activeDays.includes(today);
+  if (firstToday) state.activeDays.push(today);
+  const coins = questCoins(q);
+  const streakBonus = firstToday ? streakCoins(streak(state)) : 0;
+  earnCoins(coins + streakBonus);
   addFeed(questSticker(q), `Completed “${q.title}” and pulled a ${rarityOf(rarity).name} card`, { cardId: card.id });
   save(true);
 
   closeSheet();
   refreshQuests();
-  await revealCard(card);
+  await revealCard(card, coins, streakBonus);
   checkAchievements({ celebrate: true }); // before the level-up, whose button leaves for Me
   gainXP(xp);
   checkAchievements(); // medals for reaching a level
@@ -614,7 +629,7 @@ function levelBar(gained) {
 }
 
 // The win: the card rises out of a torn pack.
-function revealCard(card) {
+function revealCard(card, coins, streakBonus) {
   const days = streak(state);
   return showModal(`${confetti()}
     <h1 class="burst-title">${rarityOf(card.rarity).name} card!</h1>
@@ -626,7 +641,8 @@ function revealCard(card) {
     </div>
     <div class="pills">
       <span class="pill">${sticker('star')}+${card.xp} XP</span>
-      <span class="pill">${sticker('flame')}${days} day${days === 1 ? '' : 's'}</span>
+      <span class="pill">${sticker('coin')}+${coins}</span>
+      <span class="pill">${sticker('flame')}${days} day${days === 1 ? '' : 's'}${streakBonus ? coinPill(`+${streakBonus}`) : ''}</span>
     </div>
     ${levelBar(card.xp)}
     <div class="burst-actions"><button class="btn dark block" data-close>Add to my cards</button></div>`,
@@ -678,7 +694,9 @@ function showCard(c) {
 }
 
 // =============== Duels ===============
-const duels = createDuels({ state, save, gainXP, hydratePhotos, confetti, onClose: () => renderScreen(), findQuest: () => { showScreen('map'); setExplore(true); } });
+const shop = createShop({ state, save, showModal, toast, addFeed, avatar: avatarSticker, onClose: () => renderScreen(),
+  onChange: () => { if (!state.wear.trail) MapView.clearLeaves(); else if (pos) MapView.dropLeaves(pos); renderHUD(); renderScreen(); } });
+const duels = createDuels({ state, save, gainXP, earnCoins, hydratePhotos, confetti, onClose: () => renderScreen(), findQuest: () => { showScreen('map'); setExplore(true); } });
 
 // =============== Screens ===============
 const RENDER = { quests: renderQuests, cards: renderCards, feed: renderFeed, me: renderMe };
@@ -703,6 +721,9 @@ function renderHUD() {
   const li = levelInfo(state.xp);
   $('#hud-avatar').innerHTML = sticker(avatarSticker());
   MapView.setAvatar(stickerSrc(avatarSticker()));
+  const hat = hatSticker();
+  MapView.setHat(hat && stickerSrc(hat));
+  $('#hud-coins').textContent = state.coins;
   $('#hud-level').textContent = li.level;
   $('#hud-profile').style.setProperty('--p', `${(li.into / li.need) * 100}%`);
   $('#hud-streak').textContent = streak(state);
@@ -735,7 +756,7 @@ function renderQuests() {
   const look = { weekly: questCard, global: dareCard }[questTab] || ticket;
   list.classList.toggle('dares', questTab === 'global');
   list.innerHTML = quests.slice().sort(byDistance).map((q) => look({
-    name: placeSticker(q), title: q.title, cat: q.cat, xp: questXP(state, q), done: !!state.completed[q.id],
+    name: placeSticker(q), title: q.title, cat: q.cat, xp: questXP(state, q), coins: questCoins(q), done: !!state.completed[q.id],
     sub: state.completed[q.id] ? `${questType(q)}, ${clock(state.completed[q.id])}` : `${questType(q)}, ${q.lat == null ? 'anywhere' : inRange(q) ? 'you’re here' : whereText(q)}`,
     attrs: `data-q="${esc(q.id)}"`,
   })).join('');
@@ -831,22 +852,36 @@ function renderFeed() {
       ${cards.length || events.length ? '' : `<div class="empty">${sticker('tab-feed')}${journalDay === dayKey(today) ? 'Nothing yet today. Finish a quest to stamp this day.' : 'No quests on this day.'}</div>`}</div>`;
   $$('[data-day]', root).forEach((b) => (b.onclick = () => { journalDay = b.dataset.day; renderFeed(); }));
   $$('[data-month]', root).forEach((b) => (b.onclick = () => { journalMonth = new Date(y, m + +b.dataset.month, 1); renderFeed(); }));
+  root.querySelector('[data-saver]').onclick = () => shop.show('saver');
   bindCards(root);
+}
+
+// Streak savers cover the days you missed.
+function coverMissedDays() {
+  const days = useSavers(state);
+  if (!days.length) return;
+  const names = listNames(days.reverse().map((d) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { weekday: 'long' })));
+  addFeed('saver', `A streak saver covered ${names}`);
+  toast(`${sticker('saver')}<span>Streak saved! It covered <b>${names}</b>.</span>`, 3500);
+  save(true);
 }
 
 // The last seven days, with a flame for each one that had a quest.
 function streakHTML() {
+  const saved = new Set(state.savedDays);
   const n = streak(state);
   const active = new Set(state.activeDays);
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
   const today = active.has(dayKey());
-  const next = today ? 'You’re done for today. Come back tomorrow.' : n ? `Finish a quest today to make it ${n + 1}.` : 'Finish a quest today to start one.';
+  const next = today ? `Tomorrow’s quest pays ${streakCoins(n + 1)} extra coins.` : n ? `Finish a quest today to make it ${n + 1} and get ${streakCoins(n + 1)} coins.` : 'Finish a quest today to start one.';
   return `<div class="streak"><div class="streak-head">${sticker('flame')}<div><b>${n ? `${n} day streak` : 'No streak yet'}</b>${next}</div></div>
     <div class="streak-days">${week.map((d, i) => {
       const on = active.has(dayKey(d));
       const now = i === 6;
-      return `<div class="${on ? 'on' : ''} ${now ? 'now' : ''}"><i>${on || now ? sticker('flame') : ''}</i>${now ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' })}</div>`;
-    }).join('')}</div></div>`;
+      const covered = !on && saved.has(dayKey(d));
+      return `<div class="${on ? 'on' : covered ? 'saved' : ''} ${now ? 'now' : ''}"><i>${covered ? sticker('saver') : on || now ? sticker('flame') : ''}</i>${now ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'short' })}</div>`;
+    }).join('')}</div>
+    <button class="saver-row" data-saver>${sticker('saver')}<div><b>${state.savers ? `${state.savers} streak saver${state.savers === 1 ? '' : 's'}` : 'No streak savers'}</b>Covers a day you miss</div>${state.savers < MAX_SAVERS ? coinPill(goods('saver').price) : ''}</button></div>`;
 }
 
 function playerCardHTML(li) {
@@ -855,7 +890,7 @@ function playerCardHTML(li) {
   return `<div class="player hue" style="--c:var(--accent)"><div class="player-frame">
     <div class="player-art"><span class="tc-tag">Level ${li.level}</span>
       <div class="player-side">${worn('back')}${worn('feet')}</div>
-      <div class="player-avatar">${sticker(avatarSticker())}${worn('head')}</div>
+      <div class="player-avatar">${sticker(avatarSticker())}${hatSticker() ? sticker(hatSticker(), 'head') : ''}</div>
       <div class="player-side">${worn('hand')}</div>
     </div>
     <div class="player-name"><h1>${esc(state.player.name)}</h1>
@@ -924,6 +959,8 @@ function renderMe() {
   const roadAt = root.querySelector('.road')?.scrollLeft || 0;
   root.innerHTML = `
     ${playerCardHTML(li)}
+
+    <button class="shop-banner" data-shop><b>Shop</b><span>Hats, companions and more</span>${coinPill(state.coins)}<i aria-hidden="true">${['wizard', 'goldpanda', 'pirate'].map((n) => sticker(n)).join('')}</i></button>
 
     ${head('Skill paths', `<span class="${free > 0 ? 'hot' : ''}">${free > 0 ? `${free} point${free > 1 ? 's' : ''} to spend` : '1 point per level'}</span>`)}
     <div class="skills">
@@ -1009,10 +1046,11 @@ function renderMe() {
   $$('[data-item]', root).forEach((b) => (b.onclick = () => showItem(b.dataset.item)));
   root.querySelector('[data-sim]').onclick = () => setSimulate(!state.settings.simulate);
   root.querySelector('[data-edit]').onclick = () => onboarding(true);
+  root.querySelector('[data-shop]').onclick = () => shop.open();
   root.querySelector('[data-recap]').onclick = showRecap;
   root.querySelector('[data-reset]').onclick = () => showModal(`
     <h2>Reset everything?</h2>
-    <p class="muted">This deletes your level and cards from this phone. It can't be undone.</p>
+    <p class="muted">This deletes your level, cards and coins from this phone. It can't be undone.</p>
     <div class="modal-actions"><button class="btn block danger-fill" data-yes>Delete my progress</button><button class="btn ghost block" data-close>Cancel</button></div>`,
   (r, close) => { r.querySelector('[data-yes]').onclick = async () => { close(); await resetState(); location.reload(); }; });
 }
@@ -1066,7 +1104,8 @@ function showRecap() {
 
 // =============== Onboarding ===============
 function onboarding(edit = false) {
-  const names = Object.entries(AVATARS);
+  const names = [...Object.entries(AVATARS), ...GOODS.filter((g) => edit && g.kind === 'companion' && owns(state, g.id)).map((g) => [g.id, g.sticker])];
+  const stickerOf = Object.fromEntries(names);
   // On the welcome screen the companions sit in a row you swipe, starting on the fox with others on both sides.
   const row = edit ? names : [...names.slice(-2), ...names.slice(0, -2)];
   let avatar = edit ? state.player?.avatar || names[0][0] : names[1][0];
@@ -1074,7 +1113,7 @@ function onboarding(edit = false) {
   const field = `<input type="text" id="ob-name" maxlength="20" placeholder="Your name" aria-label="Explorer name" value="${esc(state.player?.name || '')}" />`;
   const go = `<button class="btn primary block" id="ob-go">${edit ? 'Save' : 'Start exploring'}</button>`;
   const html = edit
-    ? `<div class="modal-hero" id="ob-hero">${sticker(AVATARS[avatar] || 'explore')}</div>
+    ? `<div class="modal-hero" id="ob-hero">${sticker(stickerOf[avatar] || 'explore')}</div>
       <div class="center"><h2>Edit explorer</h2></div>
       <label class="field" for="ob-name">Explorer name</label>${field}
       <div class="field">Pick your companion</div>
@@ -1091,7 +1130,7 @@ function onboarding(edit = false) {
       if (avatar === b.dataset.av) return;
       avatar = b.dataset.av;
       buttons.forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', x === b); });
-      $('#ob-hero', root).innerHTML = sticker(AVATARS[avatar]);
+      $('#ob-hero', root).innerHTML = sticker(stickerOf[avatar]);
     };
     const strip = $('.companions', root);
     if (strip) {
@@ -1118,11 +1157,12 @@ function onboarding(edit = false) {
 function bindUI() {
   $$('#tabbar button').forEach((b) => (b.onclick = () => showScreen(b.dataset.screen)));
   $$('#quest-tabs button').forEach((b) => (b.onclick = () => { questTab = b.dataset.tab; renderQuests(); }));
+  $('#hud-shop').onclick = () => shop.open();
   $('#hud-profile').onclick = () => showScreen('me');
   $('#btn-recenter').onclick = () => MapView.recenter(pos);
   bindExplore();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { renderHUD(); if (pos) ensureQuests(state, pos).then((c) => c && (save(), refreshQuests())); }
+    if (document.visibilityState === 'visible') { coverMissedDays(); renderHUD(); if (pos) ensureQuests(state, pos).then((c) => c && (save(), refreshQuests())); }
   });
 }
 
@@ -1145,7 +1185,7 @@ function boot() {
   const previewOn = state.settings.preview || new URLSearchParams(location.search).get('preview') === 'social';
   if (previewOn) startSocial().catch((e) => console.warn('Social preview failed', e));
   if (!state.player) onboarding();
-  else { renderHUD(); startGeolocation(); }
+  else { coverMissedDays(); renderHUD(); startGeolocation(); }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // When a new version installs, reload once so the whole app switches over together.
     const hadController = !!navigator.serviceWorker.controller;

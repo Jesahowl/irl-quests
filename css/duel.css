@@ -71,9 +71,9 @@
 .lane-name .stat-ico { font-size: 18px; }
 .lane-result { min-height: 18px; margin-top: 3px; font-size: 14px; line-height: 18px; font-weight: 800; color: var(--muted); }
 .lane.won .lane-result { color: var(--good); }
-.duel-back, .duel-slot { width: 100%; height: calc(100% - 4px); border-radius: 10px; display: grid; place-items: center; }
-.duel-back { border: 3.5px solid #fff; background: repeating-conic-gradient(from 7deg at 50% 50%, #6d5ff8 0 15deg, #5342ec 15deg 30deg); box-shadow: var(--shadow-s); }
-.duel-back .stk { width: 56%; height: auto; }
+.lane .card-back, .duel-slot { width: 100%; height: calc(100% - 4px); border-radius: 10px; display: grid; place-items: center; }
+.card-back { display: grid; place-items: center; border-radius: 10px; border: 3.5px solid #fff; background: repeating-conic-gradient(from 7deg at 50% 50%, #6d5ff8 0 15deg, #5342ec 15deg 30deg); box-shadow: var(--shadow-s); }
+.card-back .stk { width: 56%; height: auto; }
 .duel-slot { align-content: center; gap: 2px; border: 2.5px dashed var(--c); background: rgba(255, 255, 255, .55); color: var(--c); font-family: var(--rounded); font-size: 14px; font-weight: 800; }
 .duel-slot b { font-size: 34px; line-height: 38px; font-weight: 900; }
 .flip-in { animation: flipIn .45s cubic-bezier(.3, .9, .3, 1.2); }
