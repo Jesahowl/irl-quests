@@ -1,0 +1,117 @@
+/* Card sets, combining cards, growing companions, the daily chest and the night map. */
+
+/* ---------- Full-screen pages ---------- */
+.page { z-index: 90; background: var(--wash); overflow: hidden auto; }
+.page .round-btn { width: 38px; height: 38px; background: rgba(255, 255, 255, .66); box-shadow: var(--rim); }
+.page .shop-head h1 { font-size: 28px; line-height: 34px; }
+.page-note { font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.page-intro { margin: -4px 2px 12px; font-size: 16px; line-height: 21px; color: var(--muted); }
+.page-actions { position: sticky; bottom: calc(var(--safe-bottom) + 8px); margin-top: 16px; }
+
+/* The rows that lead there, under Duels. */
+.card-rows { display: grid; gap: 10px; margin-top: 10px; }
+.hot-dot { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px; font-size: 15px; font-weight: 800; color: #fff; background: #c62f3c; }
+
+/* ---------- Card sets ---------- */
+.card-set { margin-bottom: 12px; padding: 13px 14px 14px; border-radius: 26px; background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .12); }
+.card-set.full { background: linear-gradient(150deg, #ffe898, #ffc651); }
+.set-head { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 9px; }
+.set-head > div { flex: 1; }
+.set-head h2 { margin: 0; font-size: 19px; line-height: 23px; }
+.set-head p { font-size: 15px; line-height: 19px; color: var(--muted); }
+.card-set.full .set-head p { color: #5b3a00; }
+.set-head > .ico { width: 34px; height: 34px; padding: 7px; border-radius: 50%; color: #fff; background: var(--good); stroke-width: 3.4; }
+.set-prize { width: 46px; height: 46px; margin: -3px 0; }
+.set-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.set-slots > div { font-size: 12.5px; line-height: 15px; text-align: center; color: var(--muted); }
+.set-slots span { display: grid; place-items: center; aspect-ratio: 4 / 5; margin-bottom: 4px; border: 2.5px dashed #a19db8; border-radius: 13px; background: rgba(255, 255, 255, .5); }
+.set-slots .stk { width: 78%; height: auto; filter: grayscale(1) opacity(.32); }
+.set-slots .got { font-weight: 600; color: var(--text); }
+.set-slots .got span { border: 3px solid #fff; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 12deg, var(--m) 12deg 24deg); box-shadow: 0 0 0 1.5px var(--c), 0 4px 9px rgba(40, 30, 110, .16); }
+.set-slots .got .stk { filter: drop-shadow(0 3px 3px rgba(20, 10, 60, .22)); }
+.card-set .btn { margin-top: 13px; }
+
+/* ---------- Combining cards ---------- */
+.combine-kinds { display: grid; grid-template-columns: repeat(4, auto); gap: 7px; }
+.combine-kinds .chip { height: 44px; padding: 0 6px; border-radius: 22px; font-size: 14px; background: var(--glass-thin); box-shadow: var(--rim); }
+.combine-kinds .chip.active { background: var(--c); box-shadow: none; }
+.combine-kinds .chip:disabled { opacity: .45; }
+.combine h2 { margin: 18px 2px 12px; font-size: 19px; text-align: center; }
+.combine-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.combine-three > button { position: relative; padding-bottom: 14px; transition: transform .18s; }
+.combine-three > .keep { transform: translateY(-7px) scale(1.05); }
+.combine-three > :not(.keep) .tc { opacity: .72; }
+.combine-three .keep .tc-box { border-radius: 16px; box-shadow: 0 0 0 4px var(--accent); }
+.combine-three em { position: absolute; left: 50%; bottom: 0; padding: 3px 11px; border-radius: 13px; transform: translateX(-50%); font-style: normal; font-size: 13.5px; line-height: 20px; font-weight: 800; white-space: nowrap; color: var(--muted); background: #fff; box-shadow: 0 2px 6px rgba(40, 30, 110, .2); }
+.combine-three .keep em { color: #fff; background: var(--accent); }
+.combine-change { display: block; margin: 2px auto 0; }
+.combine-out { width: 164px; margin: 2px auto 16px; filter: drop-shadow(0 0 26px #fff); }
+.combine .btn .coins { margin-left: 8px; }
+.combine-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.combine-grid > button { position: relative; }
+.combine-grid > .keep .tc-box { border-radius: 16px; box-shadow: 0 0 0 4px var(--accent); }
+.combine-grid .ico { position: absolute; right: -5px; top: -5px; width: 28px; height: 28px; padding: 6px; border-radius: 50%; color: #fff; background: var(--accent); stroke-width: 3.6; }
+
+/* ---------- Companions ---------- */
+.pal-row { margin-top: 14px; }
+.pal-bar { height: 10px; margin: 5px 0 3px; border-radius: 5px; overflow: hidden; background: rgba(30, 20, 80, .14); }
+.pal-bar i { display: block; height: 100%; border-radius: 5px; background: #c2500a; }
+.page.pal { --c: #c2500a; }
+.pal-pic { position: relative; width: var(--s); height: var(--s); }
+.pal-pic .stk { width: 100%; height: 100%; }
+.pal-pic .head { position: absolute; left: 14%; top: -29%; width: 72%; height: 72%; }
+.pal-pic.cub { transform: scale(.76); transform-origin: 50% 100%; }
+.pal-stage { position: relative; display: grid; place-items: end center; height: min(300px, 40dvh); padding-bottom: 20px; border-radius: 30px; overflow: hidden; background: repeating-conic-gradient(from 6deg at 50% 62%, var(--t) 0 9deg, var(--m) 9deg 18deg); box-shadow: inset 0 0 0 5px #fff, 0 10px 26px rgba(60, 40, 150, .2); }
+.pal-stage .pal-pic { --s: min(194px, 25dvh); }
+.pal-stage em { position: absolute; left: 16px; top: 16px; padding: 4px 13px; border-radius: 15px; font-style: normal; font-size: 15px; line-height: 22px; font-weight: 800; color: #fff; background: var(--c); }
+.pal-stage > .stk { position: absolute; bottom: 16px; width: 88px; height: 88px; }
+.pal-stage .left { left: 14px; }
+.pal-stage .right { right: 12px; }
+.pal-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 13px 0; }
+.pal-stages > div { padding: 7px 6px 10px; border-radius: 22px; text-align: center; font-size: 14px; line-height: 18px; color: var(--muted); background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
+.pal-stages span { display: grid; place-items: end center; height: 88px; margin-bottom: 6px; padding-bottom: 7px; border-radius: 17px; overflow: hidden; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 11deg, var(--m) 11deg 22deg); }
+.pal-stages .pal-pic { --s: 58px; }
+.pal-stages b { display: block; font-size: 16px; line-height: 20px; color: var(--text); }
+.pal-stages .now { box-shadow: 0 0 0 3px var(--c); }
+.pal-stages .later .pal-pic { filter: grayscale(1) opacity(.45); }
+.pal-box { margin-bottom: 10px; padding: 13px 16px; border-radius: 24px; background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
+.pal-far { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font-size: 16px; }
+.pal-far span { font-weight: 600; white-space: nowrap; }
+.pal-power { display: flex; align-items: center; gap: 12px; font-size: 15.5px; line-height: 20px; }
+.pal-power .stk { width: 50px; height: 50px; }
+.pal-power b { display: block; font-size: 16.5px; }
+.pal-pic.grown { --s: min(210px, 28dvh); margin-top: 60px; animation: pop .45s .1s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+
+/* ---------- The daily chest ---------- */
+.day-chest { --c: #4335d6; margin-bottom: 14px; padding: 13px 16px 13px; border-radius: 26px; background: radial-gradient(circle at 88% 56%, #fff4c4 0, transparent 40%), var(--glass); box-shadow: var(--rim), var(--lift); }
+.day-chest .stamps-head b { font-size: 19px; line-height: 24px; }
+.chest-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.chest-row::before { content: ''; position: absolute; left: 20px; right: 50px; top: 50%; height: 8px; margin-top: -4px; border-radius: 4px; background: linear-gradient(90deg, var(--good) calc(var(--p) * 100% - 8%), #cfcbe8 0); }
+.chest-row > div { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2.5px #c3bfe0; }
+.chest-row > div .stk { width: 34px; height: 34px; filter: grayscale(1) opacity(.5); }
+.chest-row .got { background: #d9f1df; box-shadow: 0 0 0 3px var(--good); }
+.chest-row .got .stk { filter: none; }
+.chest-row .ico { position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; padding: 4px; border-radius: 50%; color: #fff; background: var(--good); stroke-width: 4; }
+.chest-row .fresh { animation: stampIn .5s .25s cubic-bezier(.3, 0, .3, 1.4) backwards; }
+.chest-row .day-chest-pic { position: relative; width: 82px; height: 82px; margin: -4px -4px -4px 0; filter: drop-shadow(0 7px 6px rgba(40, 20, 110, .28)); }
+.day-chest.ready .day-chest-pic { animation: chest-hop .7s ease-in-out infinite alternate; }
+@keyframes chest-hop { from { transform: none; } to { transform: translateY(-5px) rotate(-3deg); } }
+.day-chest .btn { margin-top: 8px; }
+.day-chest p, .chest-in { font-size: 15px; line-height: 20px; color: var(--muted); }
+.chest-in { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+/* ---------- Night map ---------- */
+/* Clear glass over a dark map would leave dark writing on dark, so it's frostier here. */
+.night-map:is([data-screen="map"], :not([data-screen])) :is(.hud-chip, .explore-btn, .fab, .gps-status, #tabbar) { background: rgba(247, 246, 255, .88); }
+.night-map .maplibregl-map { background: #2b3266; }
+
+@media (max-width: 350px) {
+  .combine-kinds .chip { font-size: 12.5px; padding: 0 3px; letter-spacing: -.02em; }
+  .set-slots { gap: 5px; }
+  .set-slots > div { font-size: 11.5px; letter-spacing: -.02em; }
+  .chest-row > div { width: 40px; height: 40px; }
+  .chest-row > div .stk { width: 28px; height: 28px; }
+  .chest-row .day-chest-pic { width: 70px; height: 70px; }
+  .page .shop-head h1 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { .pal-pic.grown, .day-chest .day-chest-pic, .chest-row .fresh { animation: none !important; } }

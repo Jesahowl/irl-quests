@@ -107,8 +107,10 @@ export function rollRarity(state, quest, { minRare = false } = {}) {
 export function rarityOf(id) { return RARITIES.find((r) => r.id === id) || RARITIES[0]; }
 
 // ---------- Achievements ----------
-const cardCount = (s) => s.cards.length;
-const catSet = (s) => new Set(s.cards.map((c) => c.cat));
+// Every card you've ever earned, with the ones used up by combining.
+export const foundCards = (s) => [...s.cards, ...s.spent];
+const cardCount = (s) => foundCards(s).length;
+const catSet = (s) => new Set(foundCards(s).map((c) => c.cat));
 const hasRarity = (s, r) => s.cards.some((c) => c.rarity === r);
 export function streak(state) {
   const set = new Set([...state.activeDays, ...state.savedDays]);
@@ -122,7 +124,7 @@ export function streak(state) {
 }
 
 // count(state) is how far along a medal is; it's earned at goal. hue picks its colour from the rarity colours.
-const ofCat = (s, cat) => s.cards.filter((c) => c.cat === cat).length;
+const ofCat = (s, cat) => foundCards(s).filter((c) => c.cat === cat).length;
 export const ACHIEVEMENTS = [
   { id: 'first', sticker: 'explore', name: 'First Steps', desc: 'Complete your first quest', hue: 'rare', goal: 1, count: (s) => cardCount(s) },
   { id: 'five', sticker: 'tab-quests', name: 'Questing', desc: 'Complete 5 quests', hue: 'uncommon', goal: 5, count: (s) => cardCount(s) },
@@ -138,7 +140,7 @@ export const ACHIEVEMENTS = [
   { id: 'nature5', sticker: 'nature', name: 'Naturalist', desc: 'Earn 5 Nature cards', hue: 'uncommon', goal: 5, count: (s) => ofCat(s, 'nature') },
   { id: 'local5', sticker: 'local', name: 'Regular', desc: 'Earn 5 Local cards', hue: 'legendary', goal: 5, count: (s) => ofCat(s, 'local') },
   { id: 'deed3', sticker: 'deed', name: 'Do-gooder', desc: 'Do 3 good deeds', hue: 'rare', goal: 3, count: (s) => ofCat(s, 'deed') },
-  { id: 'weekly', sticker: 'weekly', name: 'Big Game', desc: 'Complete a weekly quest', hue: 'legendary', goal: 1, count: (s) => +s.cards.some((c) => c.tier === 'weekly') },
+  { id: 'weekly', sticker: 'weekly', name: 'Big Game', desc: 'Complete a weekly quest', hue: 'legendary', goal: 1, count: (s) => +foundCards(s).some((c) => c.tier === 'weekly') },
   { id: 'streak3', sticker: 'flame', name: 'On Fire', desc: 'Keep a 3-day streak', hue: 'legendary', goal: 3, count: (s) => streak(s) },
   { id: 'streak7', sticker: 'flame', name: 'Unstoppable', desc: 'Keep a 7-day streak', hue: 'epic', goal: 7, count: (s) => streak(s) },
   { id: 'level5', sticker: 'star', name: 'Rising Star', desc: 'Reach level 5', hue: 'rare', goal: 5, count: (s) => levelInfo(s.xp).level },

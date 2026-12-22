@@ -2,12 +2,20 @@
 // Soft 3D buildings, leafy parks and golden main roads, kept quiet so the quest stickers stand out.
 // Only what is listed here is drawn, so shops, bus stops and other markers stay off the map.
 
-const C = {
+const DAY = {
   land: '#e9edf2', homes: '#edf0f4', civic: '#e4e2f1',
   park: '#a9e293', wood: '#8bd27c', pitch: '#95d987', sand: '#fbe9ad', water: '#6cc8f8', shore: '#ffffff',
   street: '#ffffff', streetEdge: '#cdd4de', main: '#ffd968', mainEdge: '#eab93a', path: '#f4fbec', rail: '#b9c0cc',
   buildings: ['#ffffff', '#fff4e4', '#f3f6fb'], tree: ['#58a955', '#74c969', '#a5e595'],
-  text: '#4f5869', halo: '#ffffff',
+  text: '#4f5869', halo: '#ffffff', light: 0.28,
+};
+// The same town after sunset, with some windows lit.
+const NIGHT = {
+  land: '#2b3266', homes: '#2f376d', civic: '#363674',
+  park: '#23604f', wood: '#1c5146', pitch: '#2a6c57', sand: '#6a5f63', water: '#1b4f9e', shore: '#4d7fd0',
+  street: '#5b64a3', streetEdge: '#1d2250', main: '#f0b84a', mainEdge: '#8a5a1c', path: '#4a5a85', rail: '#6a70a8',
+  buildings: ['#6d74bd', '#ffd58a', '#7d84cc'], tree: ['#154438', '#2a7560', '#3f9478'],
+  text: '#ffffff', halo: '#1d2250', light: 0.28,
 };
 export const PITCH = 45;
 
@@ -28,12 +36,13 @@ const streetWidth = (edge) => byZoom(STREET_W, (w) => ['match', ['get', 'class']
 const mainWidth = (edge) => byZoom(MAIN_W, (w) => w + edge);
 
 // Neighbours get different colours, and a building keeps its own from one visit to the next.
-const buildingColour = ['match', ['%', ['to-number', ['coalesce', ['id'], ['get', 'render_height']], 0], C.buildings.length], 1, C.buildings[1], 2, C.buildings[2], C.buildings[0]];
+const buildingColour = (C) => ['match', ['%', ['to-number', ['coalesce', ['id'], ['get', 'render_height']], 0], C.buildings.length], 1, C.buildings[1], 2, C.buildings[2], C.buildings[0]];
 // Buildings rise out of the ground as you zoom in.
 const rise = (prop, fallback) => ['interpolate', ['linear'], ['zoom'], 14.2, 0, 15, ['min', 57, ['to-number', ['get', prop], fallback]]];
 
 // base: the map provider's own style, which says where the data and lettering come from.
-export function clearDay(base) {
+export function townStyle(base, night = false) {
+  const C = night ? NIGHT : DAY;
   const [source, tiles] = Object.entries(base.sources).find(([, s]) => s.type === 'vector');
   const layer = (id, type, from, paint, filter, more) => ({ id, type, source, 'source-layer': from, paint, ...(filter && { filter }), ...more });
   const round = { layout: { 'line-cap': 'round', 'line-join': 'round' } };
@@ -58,7 +67,7 @@ export function clearDay(base) {
     layer('street', 'line', 'transportation', { 'line-color': C.street, 'line-width': streetWidth(0) }, roads(STREETS), { minzoom: 12, ...round }),
     layer('main', 'line', 'transportation', { 'line-color': C.main, 'line-width': mainWidth(0) }, roads(MAIN), round),
     layer('buildings', 'fill-extrusion', 'building', {
-      'fill-extrusion-color': buildingColour, 'fill-extrusion-height': rise('render_height', 5), 'fill-extrusion-base': rise('render_min_height', 0),
+      'fill-extrusion-color': buildingColour(C), 'fill-extrusion-height': rise('render_height', 5), 'fill-extrusion-base': rise('render_min_height', 0),
     }, ['!=', ['get', 'hide_3d'], true], { minzoom: 14 }),
   ];
   if (base.glyphs) {
@@ -72,19 +81,19 @@ export function clearDay(base) {
   }
   return {
     version: 8, sources: { [source]: tiles }, ...(base.glyphs && { glyphs: base.glyphs }),
-    light: { anchor: 'viewport', color: '#ffffff', intensity: 0.28, position: [1.3, 210, 35] }, layers,
+    light: { anchor: 'viewport', color: '#ffffff', intensity: C.light, position: [1.3, 210, 35] }, layers,
   };
 }
 
 // The little trees that repeat across parks and woods.
-export function addTrees(map) {
+export function addTrees(map, night = false) {
   if (map.hasImage('trees')) return;
   const size = 64;
   const canvas = Object.assign(document.createElement('canvas'), { width: size * 2, height: size * 2 });
   const g = canvas.getContext('2d');
   g.scale(2, 2);
   const dot = (x, y, r, fill) => { g.fillStyle = fill; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-  const [dark, mid, light] = C.tree;
+  const [dark, mid, light] = (night ? NIGHT : DAY).tree;
   for (const [x, y, r] of [[14, 14, 7], [44, 10, 5.5], [32, 34, 7.5], [10, 48, 5.5], [52, 50, 7]]) {
     dot(x + 1, y + 2.5, r, dark); dot(x, y, r, mid); dot(x - r * 0.28, y - r * 0.3, r * 0.45, light);
   }

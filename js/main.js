@@ -3,22 +3,27 @@ import { $, $$, esc, haversine, fmtDist, useMiles, dayKey, uid, timeLeftToday, t
 import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType, revealNearby, updateOldQuests } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
-  questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
+  questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak, foundCards,
 } from './progress.js';
 import { sticker, stickerSrc, coinPill, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
 import { questCoins, streakCoins, startCoins, useSavers, goods, owns, GOODS, MAX_SAVERS } from './coins.js';
-import { fetchWeather, weatherIsOld, skyNow, openSkyQuests } from './sky.js';
+import { fetchWeather, weatherIsOld, skyNow, openSkyQuests, isDark } from './sky.js';
 import { STOPS, HINT_COST, STOP_PRIZE, CHEST_PRIZE, trailStatus, startTrail, swapStop, goal, searchArea, direction } from './trail.js';
+import { createCollection } from './collection.js';
+import { setsToClaim } from './sets.js';
+import { startPal, walkPal, palRow, openPal, grewHTML, palWalked, stageOf } from './companion.js';
+import { chestNow, openChest, CHEST_COINS } from './daily-chest.js';
 import { createShop } from './shop.js';
 import { createDuels, statStrip, statBars } from './duel.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.16'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.17'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
 updateOldQuests(state);
 startCoins(state);
+if (state.player) startPal(state);
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
 let lastRevealPos = null;
@@ -86,8 +91,8 @@ const OLD_FEED_ICONS = {
 };
 const feedSticker = (f) => (f.icon === 'camera' ? 'magnifier' : /^[a-z-]+$/.test(f.icon) ? f.icon : OLD_FEED_ICONS[f.icon] || 'explore');
 const avatarSticker = () => AVATARS[state.player?.avatar] || goods(state.player?.avatar)?.sticker || 'explore';
-// A hat from the shop goes over the head gear, which still gives its bonus.
-const hatSticker = () => (goods(state.wear.hat) || GEAR.find((g) => g.id === state.equipped.head))?.sticker;
+// A hat from the shop comes first, then the one your companion grew into, then your head gear (which gives its bonus either way).
+const hatSticker = () => goods(state.wear.hat)?.sticker || (state.pal && stageOf(palWalked(state)).hat) || GEAR.find((g) => g.id === state.equipped.head)?.sticker;
 
 // =============== XP & progress ===============
 function gainXP(amount, reason) {
@@ -207,6 +212,12 @@ function trackWalk(p, simulated) {
     state.walk.sinceDropM -= DROP_EVERY_M;
     itemDrop();
   }
+  const { grew, items } = walkPal(state, d);
+  for (let i = 0; i < items; i++) giveItem(rollItem(), 'Your companion found');
+  if (grew) {
+    addFeed(avatarSticker(), `Your companion grew into ${grew.id === 'explorer' ? 'an explorer' : 'a champion'}`);
+    showModal(confetti() + grewHTML(state, grew), null, { look: 'burst r-legendary' });
+  }
   checkAchievements();
   renderHUD();
 }
@@ -215,11 +226,12 @@ function itemDrop() {
   const found = [rollItem()];
   if (Object.values(state.equipped).includes('pack') && Math.random() < 0.35) found.push(rollItem());
   if (Math.random() < 0.1 * state.skillsSpent.explorer) found.push(rollItem());
-  for (const id of found) {
-    state.items[id] = (state.items[id] || 0) + 1;
-    addFeed(ITEMS[id].sticker, `Found ${ITEMS[id].name} while walking`);
-    toast(`${sticker(ITEMS[id].sticker)}<span>Found <b>${ITEMS[id].name}</b> while walking!</span>`);
-  }
+  found.forEach((id) => giveItem(id));
+}
+function giveItem(id, who = 'Found') {
+  state.items[id] = (state.items[id] || 0) + 1;
+  addFeed(ITEMS[id].sticker, `${who} ${ITEMS[id].name} while walking`);
+  toast(`${sticker(ITEMS[id].sticker)}<span>${who} <b>${ITEMS[id].name}</b> while walking!</span>`);
 }
 
 let watchId = null;
@@ -267,11 +279,20 @@ function setSimulate(on) {
 }
 
 // =============== Map ===============
+// The map goes dark after sunset, unless that's turned off in Settings.
+const nightNow = () => !state.settings.alwaysDay && !!pos && isDark(pos);
+function showNight() {
+  const dark = nightNow();
+  $('#app').classList.toggle('night-map', dark);
+  MapView.setNight(dark);
+}
+
 function startMap() {
   mapReady = true;
   MapView.initMap($('#map'), pos, {
     avatar: stickerSrc(avatarSticker()),
     radius: COMPLETE_RADIUS_M,
+    dark: nightNow(),
     onTap: (p) => {
       if (selectedQuestId) { closeSheet(); return; }
       if (state.settings.simulate) setPosition({ ...p, acc: 5 }, { simulated: true });
@@ -417,7 +438,7 @@ function updateExploreButton() {
 
 // The button under the cards: walking directions, or the quest itself once you're there.
 function goToQuest(q) {
-  if (state.completed[q.id]) showCard(state.cards.find((c) => c.questId === q.id));
+  if (state.completed[q.id]) showCard(foundCards(state).find((c) => c.questId === q.id));
   else if (q.lat != null && !inRange(q)) openDirections(q);
   else openQuest(q);
 }
@@ -538,7 +559,7 @@ function bindQuestPop(root, q, close) {
   on('[data-close]', () => close());
   on('[data-go]', () => { close(); completeQuest(q); });
   on('[data-dir]', () => openDirections(q));
-  on('[data-view]', () => { close(); showCard(state.cards.find((c) => c.questId === q.id)); });
+  on('[data-view]', () => { close(); showCard(foundCards(state).find((c) => c.questId === q.id)); });
 }
 
 let sheetSig = '';
@@ -570,6 +591,8 @@ async function completeQuest(q, { prize = null } = {}) {
   const charm = !prize && (state.luckyCharm || 0) > 0;
   if (charm) state.luckyCharm--;
   const minRare = charm || !!prize; // a treasure chest always holds a Rare card or better
+  const setsBefore = setsToClaim(state).length;
+  const chestBefore = chestNow(state).ready;
   const rarity = rollRarity(state, q, { minRare });
   let xp = questXP(state, q) + rarityOf(rarity).xp;
   if (state.compassActive) { xp *= 2; state.compassActive = false; }
@@ -599,6 +622,8 @@ async function completeQuest(q, { prize = null } = {}) {
   checkAchievements({ celebrate: true }); // before the level-up, whose button leaves for Me
   gainXP(xp);
   checkAchievements(); // medals for reaching a level
+  if (!chestBefore && chestNow(state).ready) toast(`${sticker('chest')}<span>Today’s chest is ready! It’s in <b>Quests</b>.</span>`, 3500);
+  if (setsToClaim(state).length > setsBefore) toast(`${sticker('tab-cards')}<span>You finished a card set! It’s in <b>Cards</b>.</span>`, 3500);
   save(true);
   renderScreen();
 }
@@ -612,7 +637,7 @@ function cardHTML(c, { cls = '', foot = false, tag = false, el = 'button' } = {}
   });
 }
 function bindCards(root) {
-  $$('[data-card]', root).forEach((b) => (b.onclick = () => showCard(state.cards.find((c) => c.id === b.dataset.card))));
+  $$('[data-card]', root).forEach((b) => (b.onclick = () => showCard(foundCards(state).find((c) => c.id === b.dataset.card))));
 }
 
 // Photos on older cards load as their cards come near the screen.
@@ -663,7 +688,7 @@ function revealCard(card, coins, streakBonus) {
 // A card's details are on its back. The front waits behind it; a tap swaps them.
 function cardBackHTML(c) {
   const r = rarityOf(c.rarity);
-  const nth = state.cards.filter((x) => x.ts < c.ts).length + 1;
+  const nth = foundCards(state).filter((x) => x.ts < c.ts).length + 1;
   const total = RARITIES.reduce((n, x) => n + x.weight, 0);
   const rows = [...(c.place && !c.title.includes(c.place) ? [['Place', c.place]] : []), ['Found', new Date(c.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })],
     ['Earned', `${c.xp} XP`],
@@ -691,7 +716,7 @@ function showCard(c) {
     </div>
     <p class="burst-text">Tap the card to flip it</p>
     <div class="burst-actions two">
-      ${state.cards.length > 1 ? '<button class="btn" data-compare>Compare</button>' : ''}
+      ${state.cards.length > 1 && state.cards.includes(c) ? '<button class="btn" data-compare>Compare</button>' : ''}
       ${c.lat != null ? '<button class="btn dark" data-where>Show on map</button>' : ''}
     </div>`, (root, close) => {
     hydratePhotos(root);
@@ -709,11 +734,14 @@ const shop = createShop({ state, save, showModal, toast, addFeed, avatar: avatar
   onChange: () => { if (!state.wear.trail) MapView.clearLeaves(); else if (pos) MapView.dropLeaves(pos); renderHUD(); renderScreen(); } });
 const duels = createDuels({ state, save, gainXP, earnCoins, hydratePhotos, confetti, onClose: () => renderScreen(), findQuest: () => { showScreen('map'); setExplore(true); } });
 
+const collection = createCollection({ state, save, showModal, toast, addFeed, confetti, cardHTML, hydratePhotos, onChange: () => renderHUD(), onClose: () => renderScreen() });
+
 // =============== Sky quests: weather and time of day ===============
 let askingWeather = false;
 let skySig = '';
 async function checkSky() {
   if (!pos) return;
+  showNight();
   if (weatherIsOld(state.weather) && !askingWeather) {
     askingWeather = true;
     try { state.weather = await fetchWeather(pos); } catch (e) { console.warn('No weather', e); }
@@ -880,6 +908,28 @@ function renderHUD() {
   $('#hud-walk').textContent = fmtDist(state.walk.day === dayKey() ? state.walk.todayM : 0);
 }
 
+// ---------- The daily chest ----------
+function dayChestHTML() {
+  const { goal, done, opened, ready, quests } = chestNow(state);
+  const left = goal - done;
+  return `<div class="day-chest hue ${ready ? 'ready' : ''}"><div class="stamps-head"><b>Today’s chest</b><span>${opened ? 'Opened' : ready ? 'Ready!' : `${left} more quest${left === 1 ? '' : 's'}`}</span></div>
+    <div class="chest-row" style="--p:${goal ? done / goal : 0}">${quests.map((q) => `<div class="${state.completed[q.id] ? 'got' : ''} ${freshStamp === q.id ? 'fresh' : ''}">${sticker(placeSticker(q))}${state.completed[q.id] ? icon('check') : ''}</div>`).join('')}${sticker(opened ? 'chest-open' : 'chest', 'day-chest-pic')}</div>
+    ${ready ? '<button class="btn dark block" data-chest>Open the chest</button>' : opened ? '<p>A new one comes tomorrow.</p>' : `<div class="chest-in">${coinPill(CHEST_COINS)}<span>and an item</span></div>`}</div>`;
+}
+function openDayChest() {
+  const item = openChest(state);
+  if (!item) return;
+  addFeed('chest', `Opened the daily chest and found ${ITEMS[item].name}`);
+  save(true);
+  renderHUD();
+  renderQuests();
+  showModal(`${confetti()}<h1 class="burst-title">Today’s chest</h1>
+    <div class="burst-main"><div class="loot">${sticker('chest-open')}<div class="loot-row">
+      <div class="hue" style="--c:#b36b00"><span>${sticker('coin')}</span><b>+${CHEST_COINS}</b>Coins</div>
+      <div class="hue" style="--c:#1c7a3e"><span>${sticker(ITEMS[item].sticker)}</span><b>${ITEMS[item].name}</b>Added to items</div></div></div></div>
+    <div class="burst-actions"><button class="btn dark block" data-close>Nice!</button></div>`, null, { look: 'burst r-legendary' });
+}
+
 let freshStamp = null; // the quest just finished: its stamp lands the next time the strip is seen
 const listNames = (names) => names.join(', ').replace(/, ([^,]*)$/, ' and $1');
 function renderQuests() {
@@ -895,8 +945,10 @@ function renderQuests() {
     weekly: `This week’s places: ${themes(themesForWeek())}. Better cards too.`,
     global: 'Do these anywhere today. Good deeds count too.',
   }[questTab] + (quests.length && !strip ? ` ${doneN}\u00a0of\u00a0${quests.length}\u00a0done.` : '');
-  $('#quest-progress').innerHTML = strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id], fresh: freshStamp === q.id })).sort((a, b) => b.done - a.done)) : '';
-  if (strip) freshStamp = null;
+  const chest = questTab === 'daily' && quests.length > 0;
+  $('#quest-progress').innerHTML = chest ? dayChestHTML() : strip ? stampStrip({ daily: 'Today', weekly: 'This week', global: 'Anywhere today' }[questTab], quests.map((q) => ({ name: placeSticker(q), done: !!state.completed[q.id], fresh: freshStamp === q.id })).sort((a, b) => b.done - a.done)) : '';
+  $('[data-chest]')?.addEventListener('click', openDayChest);
+  if (strip || chest) freshStamp = null;
   renderSpecial();
   $('#quest-social').innerHTML = social ? social.entry('quests') : '';
   if (!quests.length) {
@@ -946,7 +998,7 @@ function renderCards() {
     <div class="screen-head"><h1>${showcase ? 'Showcase' : 'All cards'}</h1><button class="link" data-view>${showcase ? `See all ${total}` : 'Showcase'}</button></div>
     ${showcase ? (deck.length ? `<div class="stage hue" id="stage"><div class="swipe" id="showcase">${deck.map((c) => cardHTML(c, { foot: true, tag: true })).join('')}</div></div>` : none) : ''}
     ${chips}
-    ${showcase ? duels.entry() : ''}
+    ${showcase ? duels.entry() + collection.entry() : ''}
     ${showcase && social ? social.entry('cards') : ''}
     ${showcase
       ? `<h2>Latest</h2><div class="card-row">${state.cards.slice(0, 4).map((c) => cardHTML(c, { cls: 'mini' })).join('')}</div>`
@@ -954,6 +1006,7 @@ function renderCards() {
   root.querySelector('[data-view]').onclick = () => { cardsView = showcase ? 'all' : 'showcase'; rarityFilter = null; renderCards(); root.scrollTop = 0; };
   $$('[data-r]', root).forEach((b) => (b.onclick = () => { rarityFilter = rarityFilter === b.dataset.r ? null : b.dataset.r; renderCards(); }));
   bindCards(root);
+  collection.bind(root);
   root.querySelector('[data-duel]')?.addEventListener('click', () => duels.open());
   if (deck.length) {
     const stage = $('#stage');
@@ -973,10 +1026,10 @@ function renderFeed() {
   const y = journalMonth.getFullYear();
   const m = journalMonth.getMonth();
   const byDay = {};
-  state.cards.forEach((c) => (byDay[dayKey(new Date(c.ts))] ??= []).push(c));
+  foundCards(state).forEach((c) => (byDay[dayKey(new Date(c.ts))] ??= []).push(c));
   const events = state.feed.filter((f) => !f.cardId && dayKey(new Date(f.ts)) === journalDay);
   const cards = byDay[journalDay] || [];
-  const first = new Date(Math.min(Date.now(), state.player?.createdAt || Date.now(), ...state.cards.map((c) => c.ts)));
+  const first = new Date(Math.min(Date.now(), state.player?.createdAt || Date.now(), ...foundCards(state).map((c) => c.ts)));
   const canPrev = journalMonth > first;
   const canNext = y < today.getFullYear() || m < today.getMonth();
   const blanks = (journalMonth.getDay() + 6) % 7; // weeks start on Monday
@@ -1047,7 +1100,7 @@ function playerCardHTML(li) {
     <div class="player-name"><h1>${esc(state.player.name)}</h1>
       <div class="xpbar"><div class="xpbar-fill" style="width:${(li.into / li.need) * 100}%"></div></div>
       <div>${li.need - li.into} XP to level ${li.level + 1}</div></div>
-    <div class="player-stats"><div><b>${state.cards.length}</b>Quests</div><div><b>${fmtDist(state.walk.totalM)}</b>Walked</div><div><b>${days}</b>Day streak</div></div>
+    <div class="player-stats"><div><b>${foundCards(state).length}</b>Quests</div><div><b>${fmtDist(state.walk.totalM)}</b>Walked</div><div><b>${days}</b>Day streak</div></div>
   </div></div>`;
 }
 
@@ -1110,6 +1163,7 @@ function renderMe() {
   const roadAt = root.querySelector('.road')?.scrollLeft || 0;
   root.innerHTML = `
     ${playerCardHTML(li)}
+    ${palRow(state)}
 
     <button class="shop-banner" data-shop><b>Shop</b><span>Hats, companions and more</span>${coinPill(state.coins)}<i aria-hidden="true">${['wizard', 'goldpanda', 'pirate'].map((n) => sticker(n)).join('')}</i></button>
 
@@ -1163,6 +1217,7 @@ function renderMe() {
     </div>
     <div class="tags">
       ${tag('#2f7cf6', 'Quest nearby', 'Tell me while I’m walking', toggle('Quest nearby', 'data-nearby', !state.settings.quietNearby))}
+      ${tag('#4a3fb5', 'Night map', 'Goes dark after sunset', toggle('Night map', 'data-night', !state.settings.alwaysDay))}
       ${tag('#8f8f9a', 'Test mode', 'Tap the map to move', toggle('Test mode', 'data-sim', state.settings.simulate))}
       ${tag('#ffc833', 'Units', state.settings.miles ? 'Miles' : 'Kilometres', icon('next'), 'data-units')}
       ${state.settings.preview ? tag('#2fae5b', 'Multiplayer preview', 'Made-up players', toggle('Multiplayer preview', 'data-preview', true)) : ''}
@@ -1182,6 +1237,8 @@ function renderMe() {
   }));
   const previewOff = root.querySelector('[data-preview]');
   if (previewOff) previewOff.onclick = () => { state.settings.preview = false; saveState(state, true); location.reload(); };
+  root.querySelector('[data-pal]').onclick = () => openPal(state, { hat: hatSticker(), closed: () => renderScreen() });
+  root.querySelector('[data-night]').onclick = () => { state.settings.alwaysDay = !state.settings.alwaysDay; save(); showNight(); renderMe(); };
   root.querySelector('[data-nearby]').onclick = () => { state.settings.quietNearby = !state.settings.quietNearby; save(); renderMe(); };
   root.querySelector('[data-units]').onclick = () => {
     state.settings.miles = !state.settings.miles;
@@ -1231,7 +1288,7 @@ function useItem(id) {
 
 function showRecap() {
   const year = new Date().getFullYear();
-  const cards = state.cards.filter((c) => new Date(c.ts).getFullYear() === year);
+  const cards = foundCards(state).filter((c) => new Date(c.ts).getFullYear() === year);
   const days = state.activeDays.filter((d) => d.startsWith(String(year))).length;
   const byCat = {};
   cards.forEach((c) => (byCat[c.cat] = (byCat[c.cat] || 0) + 1));
@@ -1295,6 +1352,7 @@ function onboarding(edit = false) {
       const name = $('#ob-name', root).value.trim() || 'Explorer';
       const first = !state.player;
       state.player = { ...(state.player || { createdAt: Date.now() }), name, avatar };
+      startPal(state);
       if (first) addFeed('explore', `${name} started their adventure`);
       save(true);
       close();

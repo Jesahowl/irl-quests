@@ -116,7 +116,7 @@ export function createDuels(game) {
   // Opens with the last prize of the day.
   function chestHTML(left) {
     const won = PRIZES_A_DAY - left;
-    return `<div class="chest"><div><b>Daily chest</b><p>${left ? `${plural(left, won ? 'more win' : 'win')} ${left === 1 ? 'opens' : 'open'} it` : 'Opened. A new one comes tomorrow.'}</p>
+    return `<div class="chest"><div><b>Duel chest</b><p>${left ? `${plural(left, won ? 'more win' : 'win')} ${left === 1 ? 'opens' : 'open'} it` : 'Opened. A new one comes tomorrow.'}</p>
       <div class="chest-bar">${Array.from({ length: PRIZES_A_DAY }, (_, i) => `<i class="${i < won ? 'on' : ''}"></i>`).join('')}</div></div>${sticker(left ? 'chest' : 'chest-open')}</div>`;
   }
 

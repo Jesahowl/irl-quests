@@ -16,6 +16,10 @@ export function defaultState() {
     walk: { totalM: 0, todayM: 0, day: '', sinceDropM: 0 },
     activeDays: [], // 'YYYY-MM-DD' with at least one completion
     anchors: {}, // 'day:YYYY-MM-DD' / 'week:YYYY-Www' -> { lat, lng, quests: [...] }
+    spent: [], // cards used up by combining
+    sets: {}, // finished card sets -> when you took the prize (see sets.js)
+    pal: null, // how far you've walked with each companion (see companion.js)
+    dayChest: '', // the day the daily chest was last opened
     coins: null, // worked out from past quests the first time
     owned: [], // things from the shop and prizes from rivals, by id
     wear: {}, // 'hat' | 'back' | 'trail' -> id
