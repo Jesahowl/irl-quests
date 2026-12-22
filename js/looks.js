@@ -63,6 +63,12 @@ export function questCard({ name, title, sub, xp, cat, done = false, attrs = '' 
     <div class="bigq-foot"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div><i>${done ? icon('check') : 'Show'}</i></div></button>`;
 }
 
+// ---------- Dare card: a quest you can do anywhere ----------
+export function dareCard({ name, title, xp, cat, done = false, attrs = '' }) {
+  return `<button class="dare hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}>
+    <span class="dare-art"><em>${done ? 'Done' : `${xp} XP`}</em>${sticker(name)}</span><b>${esc(title)}</b><span class="dare-go">${done ? 'See card' : 'Start'}</span></button>`;
+}
+
 // ---------- Stamp strip: one sticker for each quest, in colour once it's done ----------
 export function stampStrip(label, items) {
   const done = items.filter((i) => i.done).length;
