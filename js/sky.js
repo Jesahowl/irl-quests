@@ -80,6 +80,14 @@ export function skyNow(state, pos, now = Date.now()) {
   };
 }
 
+// What the map shows: rain, snow or fog, or null when it's dry or there's no recent reading.
+export function mapWeather(state, now = Date.now()) {
+  const w = current(state, now);
+  if (!w) return null;
+  const [look, name] = w.code >= 95 ? ['rain', 'Stormy'] : isRain(w.code) ? ['rain', 'Raining'] : isSnow(w.code) ? ['snow', 'Snowing'] : w.code === 45 || w.code === 48 ? ['fog', 'Foggy'] : [];
+  return look ? { look, name, temp: w.temp } : null;
+}
+
 // After dark, for the map: from when the sunset quests close until the sunrise ones open.
 export function isDark(pos, now = Date.now()) {
   const sun = sunTimes(pos.lat, pos.lng, new Date(now));

@@ -11,7 +11,7 @@ export const PRIZES_A_DAY = 3;
 export const PRIZE_XP = 15;
 
 // ---------- Stats on a card ----------
-const STAT_ICONS = {
+export const STAT_ICONS = {
   wild: '<path d="M6 18C4 9 10 5 19 5c0 9-4 15-13 13zM6 18l7-7"/>',
   smart: '<path d="M9.5 18h5M10.500 21h3M8.500 14.500a6 6 0 1 1 7 0c-.7.6-1 1.200-1 2h-5c0-.8-.3-1.400-1-2z"/>',
   fun: '<path d="M12 3.500l2.600 5.500 6 .8-4.400 4.100 1.100 6L12 17l-5.300 2.900 1.100-6L3.400 9.800l6-.8z"/>',

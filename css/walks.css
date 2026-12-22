@@ -1,0 +1,155 @@
+/* The pairs game, walks that join quests, eggs, the weekly walking goal, weather on the map and sharing a card. */
+
+/* ---------- The pairs game ---------- */
+.pairs .shop-page { position: relative; display: flex; flex-direction: column; height: 100dvh; min-height: 440px; }
+.pairs .page-intro { margin-bottom: 11px; }
+.pairs-time { --c: #1c7a3e; display: flex; align-items: center; gap: 11px; padding: 10px 15px; border-radius: 22px; font-size: 16px; font-weight: 700; white-space: nowrap; background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
+.pairs-time b { min-width: 38px; font-variant-numeric: tabular-nums; }
+.pairs-time .pal-bar { flex: 1; margin: 0; }
+.pairs-time .pal-bar i { background: var(--c); transition: width .25s linear; }
+.hurry .pairs-time { --c: #c2410c; }
+.hurry .pairs-time b { color: #b3380a; }
+.pairs-grid { flex: 1; min-height: 0; max-height: 560px; display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 11px; margin-top: 14px; }
+.pair { min-width: 0; perspective: 700px; }
+.pair > span { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .32s cubic-bezier(.3, .7, .3, 1.1); }
+.pair.up > span { transform: rotateY(180deg); }
+.pair i { position: absolute; inset: 0; display: grid; place-items: center; border: 5px solid #fff; border-radius: 20px; overflow: hidden; -webkit-backface-visibility: hidden; backface-visibility: hidden; box-shadow: 0 6px 14px rgba(40, 30, 110, .2); }
+.pair .stk { width: 74%; height: 74%; object-fit: contain; }
+.pair-back { background: repeating-conic-gradient(from 5deg, #6f5ff5 0 11deg, #5b4cf5 11deg 22deg); }
+.pair .pair-back .stk { width: 56%; height: 56%; }
+.pair-face { transform: rotateY(180deg); background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 11deg, var(--m) 11deg 22deg); }
+.pair.ok .pair-face { border-color: #2f9d57; }
+.pairs.won .pair { animation: pair-win .5s ease-out; }
+@keyframes pair-win { 40% { transform: scale(1.07) rotate(-2deg); } }
+.pairs-over { position: absolute; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(226, 222, 250, .72); animation: fade-in .2s; }
+.pairs-over > div { width: 100%; max-width: 330px; padding: 20px 20px 18px; border-radius: 30px; text-align: center; background: #fff; box-shadow: 0 14px 40px rgba(50, 40, 120, .3); }
+.pairs-over .stk { display: block; margin: 0 auto; width: 86px; height: 86px; }
+.pairs-over h2 { margin: 4px 0; font-size: 25px; }
+.pairs-over p { margin-bottom: 15px; font-size: 16px; line-height: 21px; color: var(--muted); }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* ---------- A walk that joins quests ---------- */
+.group.walk-card { margin: 0; }
+.route-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid #fff; font: 900 14px/1 var(--rounded); color: #fff; background: #4335d6; box-shadow: 0 2px 5px rgba(0, 0, 0, .3); pointer-events: none; z-index: 4; }
+.walk-sheet { padding: 14px; border-radius: 28px; background: linear-gradient(160deg, rgba(250, 250, 255, .95), rgba(238, 240, 255, .9)); box-shadow: var(--rim), 0 10px 26px rgba(40, 30, 110, .25); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.walk-top { display: flex; align-items: center; gap: 10px; }
+.walk-top > .stk { width: 48px; height: 48px; }
+.walk-top > div { flex: 1; min-width: 0; }
+.walk-top b { display: block; font-size: 18.5px; line-height: 22px; overflow-wrap: anywhere; }
+.walk-top div span { font-size: 15px; line-height: 19px; color: var(--muted); }
+.walk-stops { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.walk-stops button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 46px; padding: 0 6px; border-radius: 16px; font-size: 14px; font-weight: 700; white-space: nowrap; background: #fff; }
+.walk-stops .stk { width: 32px; height: 32px; }
+.walk-stops .next { box-shadow: 0 0 0 2.5px var(--accent); }
+.walk-stops .got { background: #d9f1df; }
+.walk-stops .got .ico { width: 22px; height: 22px; padding: 4px; border-radius: 50%; color: #fff; background: var(--good); stroke-width: 4; }
+.walk-go { display: flex; gap: 9px; }
+.walk-go .btn { flex: 1; padding: 0 12px; white-space: nowrap; }
+.walk-go .primary { flex: 1.7; }
+.fab.fab-walk { right: 12px; bottom: calc(var(--tabs) + 74px); }
+.fab-trail:not(.hidden) ~ .fab-walk { bottom: calc(var(--tabs) + 134px); }
+.fab-walk img { width: 34px; height: 34px; }
+.fab-walk b { position: absolute; right: -3px; bottom: -6px; padding: 1px 6px; border-radius: 9px; font-size: 12px; line-height: 16px; font-weight: 800; color: #fff; background: #4335d6; }
+
+/* ---------- Eggs ---------- */
+.egg-none { filter: grayscale(1) opacity(.28) !important; }
+.pal-row .pal-bar i { background: var(--c, #c2500a); }
+.egg-stage { position: relative; display: grid; place-items: center; height: min(300px, 38dvh); margin-bottom: 13px; border-radius: 30px; overflow: hidden; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 9deg, var(--m) 9deg 18deg); box-shadow: inset 0 0 0 5px #fff, 0 10px 26px rgba(60, 40, 150, .2); }
+.egg-stage.none { background: rgba(255, 255, 255, .45); }
+.egg-stage em { position: absolute; left: 16px; top: 16px; padding: 4px 13px; border-radius: 15px; font-style: normal; font-size: 15px; line-height: 22px; font-weight: 800; color: #fff; background: var(--c); }
+.egg-stage > div { position: relative; width: min(206px, 27dvh); height: min(206px, 27dvh); transform: rotate(-7deg); }
+.egg-stage .stk { width: 100%; height: 100%; filter: drop-shadow(0 12px 9px rgba(42, 16, 85, .33)); }
+.egg-stage svg { position: absolute; inset: 0; fill: none; stroke: color-mix(in srgb, var(--c) 60%, #000); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.egg-stage.ready > div { animation: egg-rock 1.3s ease-in-out infinite; }
+@keyframes egg-rock { 0%, 55%, 100% { transform: rotate(-7deg); } 62%, 78% { transform: rotate(5deg); } 70%, 86% { transform: rotate(-15deg); } }
+.eggs .pal-box .pal-bar i, .nest .pal-bar i { background: var(--c); }
+.eggs .pal-box p { margin-top: 3px; font-size: 15.5px; line-height: 20px; color: var(--muted); }
+.eggs h2 { margin: 17px 2px 9px; font-size: 19px; }
+.nest { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.nest > div { padding: 7px 7px 11px; border-radius: 22px; text-align: center; font-size: 13.5px; line-height: 17px; color: var(--muted); background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
+.nest > .nest-empty { background: none; border: 2.5px dashed #9a96b5; box-shadow: none; }
+.nest span { display: grid; place-items: center; height: 84px; margin-bottom: 7px; border-radius: 17px; background: repeating-conic-gradient(from 6deg at 50% 55%, var(--t) 0 11deg, var(--m) 11deg 22deg); }
+.nest .nest-empty span { background: none; }
+.nest .stk { width: 64px; height: 64px; }
+.nest b { display: block; font-size: 15px; line-height: 19px; color: var(--text); }
+.nest .pal-bar { height: 8px; margin: 6px 4px 0; }
+
+/* ---------- The weekly walking goal ---------- */
+.week-goal { display: grid; gap: 14px; margin: 12px 0; padding: 15px 16px; border-radius: 28px; background: var(--glass); box-shadow: var(--rim), 0 6px 18px rgba(50, 40, 120, .1); }
+.week-top { display: flex; align-items: center; gap: 14px; }
+.week-ring { flex: none; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: radial-gradient(#fff 0 57%, transparent 58%), conic-gradient(#1c8a45 0 var(--p), #d6d3ea 0); }
+.week-ring .stk { width: 52px; height: 52px; }
+.week-top b { display: block; font-size: 20px; line-height: 25px; }
+.week-top p { margin: 2px 0 7px; font-size: 15px; line-height: 19px; color: var(--muted); }
+.week-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.week-bars div { display: grid; grid-template-rows: 84px auto; align-items: end; gap: 5px; text-align: center; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.week-bars i { height: max(8px, calc(var(--h) * 100%)); border-radius: 10px; background: linear-gradient(#5fcf80, #1c8a45); }
+.week-bars .none i { background: #d0cce6; }
+.week-bars .now { color: #4335d6; }
+.week-bars .now:not(.none) i { background: linear-gradient(#8f80ff, #4a3ae0); }
+
+/* ---------- Weather on the map ---------- */
+/* Tiled pictures that slide by exactly one tile, which phones do without redrawing anything. */
+.weather { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.weather.hidden { display: none; }
+.weather i { position: absolute; will-change: transform; }
+.weather.rain { background: linear-gradient(rgba(68, 89, 139, .4), rgba(90, 120, 168, .22) 55%, rgba(90, 120, 168, .15)); }
+/* The drops slide down and left, so the tiles reach past the right edge. */
+.rain i:nth-child(1), .rain i:nth-child(2) { inset: -480px -120px 0 0; animation: rain-fall .62s linear infinite; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='480' stroke='%23fff' stroke-linecap='round'%3E%3Cg stroke-width='2.4' opacity='.8'%3E%3Cpath d='M22 18l-6 24M88 96l-5 20M44 168l-7 28M104 236l-5 20M30 318l-6 24M78 402l-6 24'/%3E%3C/g%3E%3Cg stroke-width='1.6' opacity='.55'%3E%3Cpath d='M62 52l-4 16M12 128l-4 16M96 190l-5 18M56 270l-4 16M110 350l-4 16M20 430l-4 16'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 120px 480px; }
+.rain i:nth-child(2) { left: -47px; opacity: .55; animation-duration: .95s; animation-delay: -.4s; }
+@keyframes rain-fall { to { transform: translate(-120px, 480px); } }
+.rain i:nth-child(3) { inset: 24% 0 0; animation: rain-rings 1.5s ease-out infinite; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='230' height='210' fill='none' stroke='%23fff' stroke-width='1.8'%3E%3Cellipse cx='40' cy='36' rx='12' ry='6'/%3E%3Cellipse cx='168' cy='70' rx='9' ry='4.5'/%3E%3Cellipse cx='92' cy='122' rx='14' ry='7'/%3E%3Cellipse cx='204' cy='168' rx='11' ry='5.5'/%3E%3Cellipse cx='26' cy='186' rx='8' ry='4'/%3E%3C/svg%3E") 0 0 / 230px 210px; }
+@keyframes rain-rings { from { opacity: 0; } 30% { opacity: .8; } to { opacity: 0; } }
+.weather.snow { background: linear-gradient(rgba(96, 122, 170, .38), rgba(140, 165, 205, .2)); }
+.snow i { inset: -360px -180px 0 0; animation: snow-fall 9s linear infinite; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='360' fill='%23fff'%3E%3Ccircle cx='28' cy='30' r='5'/%3E%3Ccircle cx='120' cy='64' r='3.5'/%3E%3Ccircle cx='72' cy='130' r='4.5'/%3E%3Ccircle cx='160' cy='172' r='5.5'/%3E%3Ccircle cx='20' cy='214' r='3.5'/%3E%3Ccircle cx='104' cy='258' r='5'/%3E%3Ccircle cx='150' cy='318' r='3.5'/%3E%3Ccircle cx='50' cy='326' r='4'/%3E%3C/svg%3E") 0 0 / 180px 360px; }
+.snow i:nth-child(2) { left: -70px; opacity: .7; animation-duration: 14s; }
+.snow i:nth-child(3) { display: none; }
+@keyframes snow-fall { to { transform: translate(-180px, 360px); } }
+.weather.fog { background: linear-gradient(rgba(226, 232, 242, .62), rgba(226, 232, 242, .26) 60%, rgba(226, 232, 242, .2)); }
+.fog i { left: -60%; right: -60%; height: 44%; animation: fog-drift 26s ease-in-out infinite alternate; background: radial-gradient(40% 50% at 28% 50%, rgba(255, 255, 255, .62), transparent), radial-gradient(38% 46% at 68% 56%, rgba(255, 255, 255, .52), transparent); }
+.fog i:nth-child(1) { top: 4%; }
+.fog i:nth-child(2) { top: 32%; animation-duration: 34s; animation-direction: alternate-reverse; }
+.fog i:nth-child(3) { top: 58%; opacity: .7; }
+@keyframes fog-drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+.weather-now { position: absolute; z-index: 14; left: 50%; top: calc(var(--safe-top) + 80px); display: flex; align-items: center; gap: 7px; padding: 4px 15px 4px 7px; border-radius: 21px; transform: translateX(-50%); font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; color: var(--text); background: rgba(250, 250, 255, .9); box-shadow: var(--rim), var(--lift); pointer-events: none; }
+.weather-now .stk { width: 32px; height: 32px; }
+.weather-now.hidden, .exploring .weather-now { display: none; }
+.gps-status:not(.ok) + .weather-now { top: calc(var(--safe-top) + 126px); }
+body:has(.toast) .weather-now { visibility: hidden; }
+
+/* ---------- Sharing a card ---------- */
+.card-share { position: absolute; z-index: 3; left: 14px; top: calc(var(--safe-top) + 8px); gap: 6px; height: 44px; padding: 0 17px 0 13px; font-size: 16px; }
+.card-share .ico { width: 21px; height: 21px; }
+.share-pic { display: grid; grid-template-rows: 100%; place-items: center; height: min(58dvh, 125vw - 40px, 510px); }
+.share-pic img { height: 100%; max-width: 100%; aspect-ratio: 4 / 5; border-radius: 28px; box-shadow: 0 14px 34px rgba(60, 35, 60, .28); }
+.share-pic img[hidden] { display: none; }
+.share-backs { display: flex; justify-content: center; gap: 4px; margin: 12px 0; }
+.share-backs button { display: grid; place-items: center; width: 48px; height: 48px; }
+.share-backs button::before { content: ''; width: 34px; height: 34px; border: 3px solid #fff; border-radius: 50%; background: var(--b); box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.share-backs [aria-pressed="true"]::before { box-shadow: 0 0 0 3px var(--accent); }
+.share-go { display: flex; gap: 9px; }
+.share-go .btn { flex: 1; gap: 7px; padding: 0 8px; }
+.share-go .ico { width: 21px; height: 21px; }
+
+@media (max-width: 350px) {
+  .pairs-grid { gap: 8px; }
+  .pairs .page-intro { font-size: 15px; line-height: 19px; }
+  .pair i { border-width: 4px; border-radius: 16px; }
+  .walk-top { gap: 7px; }
+  .walk-top > .stk { width: 38px; height: 38px; }
+  .walk-top b { font-size: 16.5px; line-height: 20px; }
+  .walk-stops button { gap: 4px; font-size: 13px; }
+  .walk-stops .stk { width: 26px; height: 26px; }
+  .week-ring { width: 80px; height: 80px; }
+  .week-top b { font-size: 18px; }
+  .week-bars { gap: 6px; }
+  .week-bars div { font-size: 12px; letter-spacing: -.02em; }
+  .nest b { font-size: 13.5px; }
+  .nest > div { font-size: 12.5px; }
+  .nest .stk { width: 54px; height: 54px; }
+}
+@media (max-height: 620px) { .card-share { width: 44px; padding: 0; gap: 0; font-size: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .weather i, .egg-stage.ready > div, .pairs.won .pair { animation: none; }
+  .pair > span { transition: none; }
+}

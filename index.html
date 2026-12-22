@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="css/shop.css" />
   <link rel="stylesheet" href="css/trail.css" />
   <link rel="stylesheet" href="css/collection.css" />
+  <link rel="stylesheet" href="css/walks.css" />
   <!-- Fetch the game's modules together, and the map library (added by js/map.js) without holding up the first screen. -->
   <link rel="modulepreload" href="js/main.js" />
   <link rel="modulepreload" href="js/looks.js" />
@@ -35,6 +36,11 @@
   <link rel="modulepreload" href="js/collection.js" />
   <link rel="modulepreload" href="js/companion.js" />
   <link rel="modulepreload" href="js/daily-chest.js" />
+  <link rel="modulepreload" href="js/pairs.js" />
+  <link rel="modulepreload" href="js/eggs.js" />
+  <link rel="modulepreload" href="js/week-goal.js" />
+  <link rel="modulepreload" href="js/route.js" />
+  <link rel="modulepreload" href="js/share.js" />
   <link rel="modulepreload" href="js/map.js" />
   <link rel="modulepreload" href="js/map-style.js" />
   <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
@@ -58,11 +64,15 @@
       <!-- Map -->
       <section class="screen active" id="screen-map">
         <div id="map"></div>
+        <div id="weather" class="weather hidden" aria-hidden="true"><i></i><i></i><i></i></div>
         <div id="gps-status" class="gps-status">Finding you…</div>
+        <div id="weather-now" class="weather-now hidden"></div>
         <button id="btn-recenter" class="fab fab-recenter" aria-label="Center the map on me"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></button>
         <button id="btn-trail" class="fab fab-trail hidden" aria-label="Your treasure trail"><img src="./icons/stickers/chest.svg" alt="" /><b></b></button>
+        <button id="btn-walk" class="fab fab-walk hidden" aria-label="Your walk"><img src="./icons/stickers/shoe.svg" alt="" /><b></b></button>
         <button id="btn-explore" class="explore-btn"><img src="./icons/stickers/explore.svg" alt="" />Explore <b id="btn-explore-count"></b></button>
         <div id="map-sheet" class="map-sheet quest-pop hue hidden"></div>
+        <div id="walk-sheet" class="map-sheet walk-sheet hidden"></div>
         <div id="explore" class="explore hidden">
           <div class="ex-top">
             <button class="ex-pill" id="ex-filter" aria-expanded="false" aria-controls="ex-panel"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span id="ex-km">Filters</span></button>
