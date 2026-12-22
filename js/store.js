@@ -1,4 +1,4 @@
-// Game state (localStorage) and photo storage (IndexedDB).
+// Game state (localStorage), and photos on cards from when the game had them (IndexedDB).
 const KEY = 'irlq.state.v1';
 
 export function defaultState() {
@@ -82,7 +82,6 @@ const read = async (key) => {
     req.onerror = () => rej(req.error);
   });
 };
-export const putPhoto = write;
 
 // Small copy for the card lists, made the first time it's needed. Full photos are only for single big cards.
 const THUMB_W = 480;

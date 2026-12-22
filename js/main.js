@@ -1,19 +1,19 @@
-import { loadState, saveState, resetState, putPhoto, getPhotoURL } from './store.js';
+import { loadState, saveState, resetState, getPhotoURL } from './store.js';
 import { $, $$, esc, haversine, fmtDist, useMiles, dayKey, uid, timeLeftToday, timeLeftWeek } from './util.js';
-import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType, revealNearby } from './quests.js';
+import { CATS, THEMES, COMPLETE_RADIUS_M, ensureQuests, allQuests, findQuest, themesForDay, themesForWeek, questType, revealNearby, updateOldQuests } from './quests.js';
 import {
   levelInfo, SKILLS, SKILL_MAX, skillPointsFree, GEAR, AVATARS, ITEMS, rollItem, DROP_EVERY_M,
   questXP, walkXPPerKm, RARITIES, rollRarity, rarityOf, ACHIEVEMENTS, streak,
 } from './progress.js';
 import { sticker, stickerSrc, questSticker, placeSticker, icon, catHue, tradingCard, ticket, questCard, dareCard, stampStrip, swipeRow } from './looks.js';
 import { createDuels, statStrip, statBars } from './duel.js';
-import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.13'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.14'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
+updateOldQuests(state);
 let pos = null; // current position {lat,lng,acc,ts}
 let lastWalkPos = null;
 let lastRevealPos = null;
@@ -75,11 +75,11 @@ function addFeed(name, text, extra = {}) {
 }
 // Entries saved by older versions hold an emoji instead of a sticker name.
 const OLD_FEED_ICONS = {
-  '⬆️': 'star', '🧪': 'potion', '🍀': 'clover', '🧿': 'compass', '🌠': 'star', '🥾': 'boots', '📷': 'camera', '🤝': 'deed',
+  '⬆️': 'star', '🧪': 'potion', '🍀': 'clover', '🧿': 'compass', '🌠': 'star', '🥾': 'boots', '📷': 'magnifier', '🤝': 'deed',
   '🔥': 'flame', '☄️': 'flame', '👟': 'shoe', '💎': 'tab-cards', '🔮': 'mystery', '👑': 'star', '🎯': 'tab-quests', '🏅': 'done',
   '🏆': 'crown', '🌳': 'nature', '🏪': 'local', '😇': 'deed', '📅': 'weekly', '⭐': 'star', '🌟': 'cape', '🏔️': 'view', '🌈': 'tab-map',
 };
-const feedSticker = (f) => (/^[a-z-]+$/.test(f.icon) ? f.icon : OLD_FEED_ICONS[f.icon] || 'explore');
+const feedSticker = (f) => (f.icon === 'camera' ? 'magnifier' : /^[a-z-]+$/.test(f.icon) ? f.icon : OLD_FEED_ICONS[f.icon] || 'explore');
 const avatarSticker = () => AVATARS[state.player?.avatar] || 'explore';
 
 // =============== XP & progress ===============
@@ -491,15 +491,6 @@ function questKind(q) {
   return `${prefix}${prefix ? cat.toLowerCase() : cat} quest`;
 }
 
-// Quest text comes as "What to do. Photo bonus: idea. Anything else."
-function questTextHTML(q) {
-  const m = q.desc.match(/^(.*?)\s*Photo bonus: ([^.]+)\.\s*(.*)$/s);
-  if (!m) return `<p>${esc(q.desc)}</p>`;
-  const [, task, photo, rest] = m;
-  return `<p>${esc([task, rest].filter(Boolean).join(' '))}</p>
-    <p class="qp-photo">${icon('camera')}<span>Optional photo: ${esc(photo)}. <b>Up to +${PHOTO_BONUS.live * 100}% XP</b></span></p>`;
-}
-
 // The quest pop-up: a short trading card. Used over the map, and in a dialog for quests you can do anywhere.
 function questPopHTML(q) {
   const done = state.completed[q.id];
@@ -508,7 +499,7 @@ function questPopHTML(q) {
       <div class="qp-top"><span>${questKind(q)}</span><button class="round-btn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="qp-art">${sticker(questSticker(q))}<h3>${esc(q.title)}</h3></div>
       <div class="qp-body">
-        ${questTextHTML(q)}
+        <p>${esc(q.desc)}</p>
         <dl class="qp-stats">
           <div><dt>${done ? 'Status' : q.lat == null ? 'Where' : 'Distance'}</dt><dd>${done ? 'Done' : whereText(q)}</dd></div>
           <div><dt>Ends in</dt><dd>${q.tier === 'weekly' ? timeLeftWeek() : timeLeftToday()}</dd></div>
@@ -516,7 +507,7 @@ function questPopHTML(q) {
         </dl>
         <div class="qp-actions">
           ${done ? '<button class="btn qp-main" data-view>View your card</button>'
-            : inRange(q) ? `<button class="btn qp-main" data-go>${icon('check')}${q.lat == null ? 'Mark done' : 'Check in'}</button><button class="btn qp-alt" data-go-photo>${icon('camera')}Add photo</button>`
+            : inRange(q) ? `<button class="btn qp-main" data-go>${icon('check')}${q.lat == null ? 'Mark done' : 'Check in'}</button>`
             : `<button class="btn qp-main" data-dir>${icon('directions')}Get directions</button>`}
         </div>
       </div>
@@ -526,8 +517,7 @@ function questPopHTML(q) {
 function bindQuestPop(root, q, close) {
   const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
   on('[data-close]', () => close());
-  on('[data-go]', () => { close(); completeQuest(q, false); });
-  on('[data-go-photo]', () => { close(); completeQuest(q, true); });
+  on('[data-go]', () => { close(); completeQuest(q); });
   on('[data-dir]', () => openDirections(q));
   on('[data-view]', () => { close(); showCard(state.cards.find((c) => c.questId === q.id)); });
 }
@@ -552,42 +542,22 @@ function openAnywhere(q) {
 }
 
 // =============== Completing a quest ===============
-// Being at the pin is the proof. A photo is optional and earns bonuses.
-const PHOTO_BONUS = { live: 0.5, device: 0.25 };
-
-async function completeQuest(q, withPhoto) {
+// Being at the pin is the proof.
+async function completeQuest(q) {
   if (state.completed[q.id]) return;
   if (!inRange(q)) { toast(`Get within ${fmtDist(COMPLETE_RADIUS_M)} of the pin first.`); return; }
-  let shot = null;
-  if (withPhoto) {
-    shot = await openCamera({
-      title: q.title,
-      hint: q.lat != null ? 'Photograph the place or what you found there.' : q.desc,
-      getPos,
-    });
-    if (!shot) return; // cancelled: nothing happens, they can still check in without a photo
-    if (Date.now() - shot.ts > 3 * 60 * 1000) { toast('That photo is too old. Take a fresh one.'); return; }
-  }
-  // Location check at the moment of completion (or of the photo).
-  const at = shot?.pos || pos;
-  if (q.lat != null && !inRange(q, at)) { toast('You need to be at the quest location.'); return; }
-
-  let photoKey = null;
-  const photo = shot ? (shot.live ? 'live' : 'device') : null;
-  if (shot) { photoKey = 'p_' + uid(); await putPhoto(photoKey, shot.blob); }
 
   const minRare = (state.luckyCharm || 0) > 0;
   if (minRare) state.luckyCharm--;
-  const rarity = rollRarity(state, q, { minRare, photo: !!photo });
+  const rarity = rollRarity(state, q, { minRare });
   let xp = questXP(state, q) + rarityOf(rarity).xp;
-  if (photo) xp = Math.round(xp * (1 + PHOTO_BONUS[photo]));
   if (state.compassActive) { xp *= 2; state.compassActive = false; }
 
-  const ts = shot?.ts || Date.now();
+  const ts = Date.now();
   const card = {
     id: uid(), questId: q.id, title: q.title, cat: q.cat, tier: q.tier, rarity,
-    place: q.place, lat: at?.lat ?? q.lat ?? null, lng: at?.lng ?? q.lng ?? null,
-    ts, photoKey, photo, live: photo === 'live', xp, located: q.lat != null, icon: q.icon || null, pin: q.pin || null,
+    place: q.place, lat: pos?.lat ?? q.lat ?? null, lng: pos?.lng ?? q.lng ?? null,
+    ts, xp, located: q.lat != null, icon: q.icon || null, pin: q.pin || null,
   };
   state.cards.unshift(card);
   state.completed[q.id] = Date.now();
@@ -619,7 +589,7 @@ function bindCards(root) {
   $$('[data-card]', root).forEach((b) => (b.onclick = () => showCard(state.cards.find((c) => c.id === b.dataset.card))));
 }
 
-// Photos load as their cards come near the screen.
+// Photos on older cards load as their cards come near the screen.
 const photoWatcher = new IntersectionObserver((entries) => entries.forEach(async ({ isIntersecting, target }) => {
   if (!isIntersecting) return;
   photoWatcher.unobserve(target);
@@ -627,12 +597,6 @@ const photoWatcher = new IntersectionObserver((entries) => entries.forEach(async
   if (url) target.style.backgroundImage = `url("${url}")`;
 }), { rootMargin: '300px' });
 function hydratePhotos(root) { $$('[data-photo]', root).forEach((el) => photoWatcher.observe(el)); }
-
-function photoTag(c) {
-  if (c.photo === 'live' || (c.photo === undefined && c.live)) return `<span class="pill">${sticker('camera')}Photo +50%</span>`;
-  if (c.photo === 'device' || (c.photo === undefined && c.photoKey)) return `<span class="pill">${sticker('camera')}Photo +25%</span>`;
-  return '';
-}
 
 function confetti() {
   // Kept to the edges so it never covers the title or the card.
@@ -663,7 +627,6 @@ function revealCard(card) {
     <div class="pills">
       <span class="pill">${sticker('star')}+${card.xp} XP</span>
       <span class="pill">${sticker('flame')}${days} day${days === 1 ? '' : 's'}</span>
-      ${photoTag(card)}
     </div>
     ${levelBar(card.xp)}
     <div class="burst-actions"><button class="btn dark block" data-close>Add to my cards</button></div>`,
@@ -677,7 +640,6 @@ function cardBackHTML(c) {
   const total = RARITIES.reduce((n, x) => n + x.weight, 0);
   const rows = [...(c.place && !c.title.includes(c.place) ? [['Place', c.place]] : []), ['Found', new Date(c.ts).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })],
     ['Earned', `${c.xp} XP`],
-    ...(c.photo || c.photoKey ? [['Photo bonus', `+${(c.photo === 'live' || c.live ? PHOTO_BONUS.live : PHOTO_BONUS.device) * 100}% XP`]] : []),
     ['Quest', `${CATS[c.cat]?.label || 'Explore'}${c.tier === 'weekly' ? ', weekly' : ''}`], ['Your card', `Number ${nth}`]];
   return `<div class="cb hue r-${c.rarity}"><div class="cb-frame">
     <h2>${esc(c.title)}</h2>
@@ -1000,7 +962,7 @@ function renderMe() {
     ${head('Coming next')}
     <p class="section-note coming-note">Tap one to try it early, with made-up players.</p>
     <div class="soon">
-      ${[['#c2410c', ['bear', 'fox', 'penguin'], 'Parties', 'Team up for +25% XP', 'parties'], ['#8f5a00', ['star', 'weekly', 'crown'], 'Leaderboards', 'Climb the leagues weekly', 'league'], ['#1f5fd0', ['owl', 'tab-cards', 'frog'], 'Trading', 'Swap cards with players', 'offers'], ['#7d22cf', ['panda', 'camera', 'unicorn'], 'Friends’ cards', 'See what they find', 'friends']]
+      ${[['#c2410c', ['bear', 'fox', 'penguin'], 'Parties', 'Team up for +25% XP', 'parties'], ['#8f5a00', ['star', 'weekly', 'crown'], 'Leaderboards', 'Climb the leagues weekly', 'league'], ['#1f5fd0', ['owl', 'tab-cards', 'frog'], 'Trading', 'Swap cards with players', 'offers'], ['#7d22cf', ['panda', 'magnifier', 'unicorn'], 'Friends’ cards', 'See what they find', 'friends']]
         .map(([colour, art, t, d, page]) => `<button class="hue" style="--c:${colour}" data-try="${page}"><span>${art.map((n) => sticker(n)).join('')}</span><b>${t}</b>${d}</button>`).join('')}
     </div>
     <div class="group line soon-more">${sticker('local')}<div class="row-main"><b>Sponsored local quests</b><div class="row-sub">Real perks from local businesses</div></div></div>
@@ -1050,7 +1012,7 @@ function renderMe() {
   root.querySelector('[data-recap]').onclick = showRecap;
   root.querySelector('[data-reset]').onclick = () => showModal(`
     <h2>Reset everything?</h2>
-    <p class="muted">This deletes your level, cards and photos from this phone. It can't be undone.</p>
+    <p class="muted">This deletes your level and cards from this phone. It can't be undone.</p>
     <div class="modal-actions"><button class="btn block danger-fill" data-yes>Delete my progress</button><button class="btn ghost block" data-close>Cancel</button></div>`,
   (r, close) => { r.querySelector('[data-yes]').onclick = async () => { close(); await resetState(); location.reload(); }; });
 }
@@ -1122,7 +1084,7 @@ function onboarding(edit = false) {
       <div class="welcome-text"><h1>Welcome to IRL Quests</h1><p>Finish quests at real places to collect cards, level up and unlock gear.</p>
         ${field}</div>
       <div class="companions" role="group" aria-label="Pick your companion">${picks}</div>
-      <div class="welcome-go">${go}<p>We’ll ask for your location and camera. Photos and progress stay on your phone.</p></div>`;
+      <div class="welcome-go">${go}<p>We’ll ask for your location. Your progress stays on your phone.</p></div>`;
   return showModal(html, (root, close) => {
     const buttons = $$('[data-av]', root);
     const choose = (b) => {

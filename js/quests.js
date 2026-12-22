@@ -12,7 +12,7 @@ export const CATS = {
   animal: { label: 'Animals', icon: '🐾', color: '#a0522d', deep: '#8a4518' },
   mystery: { label: 'Mystery', icon: '❓', color: '#a23cf0', deep: '#6d28c9' },
   deed: { label: 'Good deed', icon: '💛', color: '#e5484d', deep: '#c12f38' },
-  photo: { label: 'Photo', icon: '📸', color: '#5b4cf5', deep: '#4a3be0' },
+  photo: { label: 'Spot it', icon: '🔎', color: '#5b4cf5', deep: '#4a3be0' },
 };
 
 export const COMPLETE_RADIUS_M = 60; // how close you need to be to a pin
@@ -39,11 +39,11 @@ const PLACES = [
     q: ['["leisure"~"^(park|garden|nature_reserve)$"]', '["natural"="wood"]'],
     match: (t) => ['park', 'garden', 'nature_reserve'].includes(t.leisure) || t.natural === 'wood',
     titles: ['Find something blooming in {n}', 'Spot a bird at {n}', 'Find the biggest tree in {n}', 'Leaf hunt at {n}'],
-    desc: 'Check in at {n}. Photo bonus: the best living thing you find.' },
+    desc: 'Check in at {n}. Look for the most surprising living thing there.' },
   { type: 'Beaches', pin: 'beach', cat: 'nature', theme: 'outdoors', icon: '🏖', fallback: 'the beach',
     q: ['["natural"="beach"]'], match: (t) => t.natural === 'beach',
     titles: ['Toes in the sand at {n}', 'Beach day: {n}', 'Shell hunt at {n}'],
-    desc: 'Check in at {n}. Photo bonus: the waterline or a shell.' },
+    desc: 'Check in at {n}. Walk the waterline and look for a shell.' },
   { type: 'Cafés', pin: 'local', cat: 'local', theme: 'local', icon: '☕', fallback: 'a local café',
     q: ['["amenity"~"^(cafe|ice_cream)$"]' + NOBRAND, '["shop"="bakery"]' + NOBRAND, '["amenity"="bakery"]'],
     match: (t) => ['cafe', 'bakery', 'ice_cream'].includes(t.amenity) || t.shop === 'bakery',
@@ -53,16 +53,16 @@ const PLACES = [
     q: ['["shop"~"^(books|gift|art|music)$"]' + NOBRAND, '["amenity"="marketplace"]'],
     match: (t) => ['books', 'gift', 'art', 'music'].includes(t.shop) || t.amenity === 'marketplace',
     titles: ['Browse {n}', 'Find a hidden gem at {n}'],
-    desc: 'Check in at {n}. Photo bonus: the most interesting thing on the shelves.' },
+    desc: 'Check in at {n}. Look for the most interesting thing on the shelves.' },
   { type: 'Food', pin: 'food', cat: 'local', theme: 'local', icon: '🍜', fallback: 'a local eatery',
     q: ['["amenity"~"^(restaurant|food_court)$"]' + NOBRAND, '["amenity"="fast_food"]' + NOBRAND, '["street_vendor"="yes"]'],
     match: (t) => ['restaurant', 'fast_food', 'food_court'].includes(t.amenity) || t.street_vendor === 'yes',
     titles: ['Taste test: {n}', 'Try something new at {n}', 'Lunch quest: {n}'],
-    desc: 'Check in at {n}. Photo bonus: whatever you order.' },
+    desc: 'Check in at {n}. Order something you have never tried.' },
   { type: 'Public art', pin: 'art', cat: 'explore', theme: 'culture', icon: '🎨', fallback: 'a public artwork',
     q: ['["tourism"="artwork"]'], match: (t) => t.tourism === 'artwork',
     titles: ['Art hunt: {n}', 'Find the artwork: {n}'],
-    desc: 'Track down {n} and check in. Photo bonus: a creative angle.' },
+    desc: 'Track down {n} and check in. Walk around it and pick your favourite side.' },
   { type: 'History', pin: 'history', cat: 'explore', theme: 'culture', icon: '🏰', fallback: 'a historic spot',
     q: ['["historic"]'], match: (t) => !!t.historic,
     titles: ['History hunt: {n}', 'Uncover {n}'],
@@ -71,15 +71,15 @@ const PLACES = [
     q: ['["tourism"~"^(museum|gallery)$"]', '["amenity"="arts_centre"]'],
     match: (t) => ['museum', 'gallery'].includes(t.tourism) || t.amenity === 'arts_centre',
     titles: ['Culture stop: {n}', 'Gallery walk: {n}', 'Find your favourite piece at {n}'],
-    desc: 'Visit {n} and check in. Photo bonus: your favourite piece (where photos are allowed).' },
+    desc: 'Visit {n} and check in. Pick your favourite piece.' },
   { type: 'Views', pin: 'view', cat: 'explore', theme: 'views', icon: '🌄', fallback: 'a viewpoint',
     q: ['["tourism"="viewpoint"]'], match: (t) => t.tourism === 'viewpoint',
     titles: ['Catch the view at {n}', 'Lookout walk: {n}'],
-    desc: 'Walk up to {n} and check in. Photo bonus: the view.' },
+    desc: 'Walk up to {n} and check in. Stop and take in the view.' },
   { type: 'Libraries', pin: 'library', cat: 'explore', theme: 'books', icon: '📚', fallback: 'the library',
     q: ['["amenity"="library"]'], match: (t) => t.amenity === 'library',
     titles: ['Bookworm: visit {n}'],
-    desc: 'Pop into {n} and check in. Photo bonus: a book cover that catches your eye.' },
+    desc: 'Pop into {n} and check in. Look for a book cover that catches your eye.' },
   { type: 'Street libraries', pin: 'bookbox', cat: 'explore', theme: 'books', icon: '📖', fallback: 'a street library',
     q: ['["amenity"="public_bookcase"]'], match: (t) => t.amenity === 'public_bookcase',
     titles: ['Street library: {n}', 'Take a book, leave a book'],
@@ -87,7 +87,7 @@ const PLACES = [
   { type: 'Fountains', pin: 'explore', cat: 'explore', theme: 'views', icon: '⛲', fallback: 'a fountain',
     q: ['["amenity"="fountain"]'], match: (t) => t.amenity === 'fountain',
     titles: ['Make a wish at {n}'],
-    desc: 'Find {n} and check in. Photo bonus: the water.' },
+    desc: 'Find {n} and check in. Listen to the water for a minute.' },
   { type: 'Playgrounds', pin: 'playground', cat: 'fun', theme: 'play', icon: '🛝', fallback: 'a playground',
     q: ['["leisure"="playground"]'], match: (t) => t.leisure === 'playground',
     titles: ['Swing by {n}', 'Be a kid again at {n}'],
@@ -95,19 +95,19 @@ const PLACES = [
   { type: 'Skate parks', pin: 'skate', cat: 'fun', theme: 'play', icon: '🛹', fallback: 'a skate park',
     q: ['["leisure"="skatepark"]', '["sport"="skateboard"]'], match: (t) => t.leisure === 'skatepark' || t.sport === 'skateboard',
     titles: ['Drop in at {n}', 'Skate spot: {n}'],
-    desc: 'Check in at {n}. Photo bonus: the best trick you see.' },
+    desc: 'Check in at {n}. Watch for the best trick.' },
   { type: 'Cinemas', pin: 'cinema', cat: 'fun', theme: 'play', icon: '🎬', fallback: 'a cinema',
     q: ['["amenity"="cinema"]'], match: (t) => t.amenity === 'cinema',
     titles: ['Movie night at {n}', 'Popcorn quest: {n}'],
-    desc: 'Check in at {n}. Photo bonus: the poster of what you would watch.' },
+    desc: 'Check in at {n}. Pick the poster of what you would watch.' },
   { type: 'Arcades', pin: 'arcade', cat: 'fun', theme: 'play', icon: '🕹', fallback: 'an arcade',
     q: ['["leisure"="amusement_arcade"]'], match: (t) => t.leisure === 'amusement_arcade',
     titles: ['High score at {n}', 'Insert coin: {n}'],
-    desc: 'Check in at {n}. Photo bonus: your score.' },
+    desc: 'Check in at {n}. Try to beat your own score.' },
   { type: 'Bowling', pin: 'bowling', cat: 'fun', theme: 'play', icon: '🎳', fallback: 'a bowling alley',
     q: ['["leisure"="bowling_alley"]'], match: (t) => t.leisure === 'bowling_alley',
     titles: ['Strike! {n}', 'Bowl a frame at {n}'],
-    desc: 'Check in at {n}. Photo bonus: your scorecard.' },
+    desc: 'Check in at {n}. One strike and you can brag about it.' },
   { type: 'Sports', pin: 'sport', cat: 'sport', theme: 'sport', icon: '⚽', fallback: 'a sports ground',
     q: ['["leisure"~"^(pitch|sports_centre|stadium|track)$"]'],
     match: (t) => ['pitch', 'sports_centre', 'stadium', 'track'].includes(t.leisure),
@@ -116,11 +116,11 @@ const PLACES = [
   { type: 'Dog parks', pin: 'dogs', cat: 'animal', theme: 'animals', icon: '🐕', fallback: 'a dog park',
     q: ['["leisure"="dog_park"]'], match: (t) => t.leisure === 'dog_park',
     titles: ['Good dogs at {n}', 'Pup patrol: {n}'],
-    desc: 'Check in at {n}. Photo bonus: a good dog (ask the owner first).' },
+    desc: 'Check in at {n}. Say hello to a good dog (ask the owner first).' },
   { type: 'Zoos', pin: 'zoo', cat: 'animal', theme: 'animals', icon: '🦒', fallback: 'the zoo',
     q: ['["tourism"~"^(zoo|aquarium)$"]'], match: (t) => ['zoo', 'aquarium'].includes(t.tourism),
     titles: ['Wild visit: {n}', 'Animal spotting at {n}'],
-    desc: 'Check in at {n}. Photo bonus: your favourite animal.' },
+    desc: 'Check in at {n}. Find your favourite animal.' },
 ];
 const placeFor = (tags) => PLACES.find((p) => p.match(tags));
 
@@ -135,41 +135,41 @@ export function themesForWeek(d = new Date()) {
 }
 
 const MYSTERY = [
-  ['Mystery spot', 'Nobody knows what is here. Check in at the pin. Photo bonus: the most interesting thing you can see.'],
-  ['Uncharted corner', 'Check in at the pin. Photo bonus: something you have never noticed before.'],
-  ['Hidden cache', 'Something is hidden near this pin. Photo bonus: the strangest object nearby.'],
-  ['Colour hunt', 'Check in at the pin. Photo bonus: something blue.'],
-  ['Wanderer’s mark', 'Check in at the pin. Photo bonus: a sign, symbol or marking nearby.'],
-  ['Green patch', 'Check in at the pin. Photo bonus: the closest plant or tree.'],
-  ['Texture trail', 'Check in at the pin. Photo bonus: a close-up of brick, bark or metal.'],
-  ['Look closer', 'Check in at the pin. Photo bonus: a tiny detail most people walk past.'],
-  ['Street portrait', 'Check in at the pin. Photo bonus: the most characterful building.'],
-  ['Number hunt', 'Check in at the pin. Photo bonus: a number you can find nearby.'],
+  ['Mystery spot', 'Nobody knows what is here. Check in at the pin. Look for the most interesting thing you can see.'],
+  ['Uncharted corner', 'Check in at the pin. Look for something you have never noticed before.'],
+  ['Hidden cache', 'Something is hidden near this pin. Look for the strangest object nearby.'],
+  ['Colour hunt', 'Check in at the pin. Look for something blue.'],
+  ['Wanderer’s mark', 'Check in at the pin. Look for a sign, symbol or marking nearby.'],
+  ['Green patch', 'Check in at the pin. Find the closest plant or tree.'],
+  ['Texture trail', 'Check in at the pin. Find brick, bark or metal and feel it.'],
+  ['Look closer', 'Check in at the pin. Look for a tiny detail most people walk past.'],
+  ['Street character', 'Check in at the pin. Look for the building with the most character.'],
+  ['Number hunt', 'Check in at the pin. Look for a number nearby.'],
 ];
 
 const ANYWHERE = [
-  { cat: 'photo', title: 'Something red', desc: 'Find and photograph something bright red.' },
-  { cat: 'photo', title: 'Cloud creature', desc: 'Photograph a cloud that looks like an animal.' },
+  { cat: 'photo', title: 'Something red', desc: 'Find something bright red.' },
+  { cat: 'photo', title: 'Cloud creature', desc: 'Find a cloud that looks like an animal.' },
   { cat: 'photo', title: 'Golden hour', desc: 'Catch a sunrise or a sunset.' },
-  { cat: 'photo', title: 'Good dog', desc: 'Photograph a dog (ask the owner first!).' },
+  { cat: 'photo', title: 'Good dog', desc: 'Say hello to a dog (ask the owner first!).' },
   { cat: 'photo', title: 'Street art', desc: 'Find a mural, sticker or chalk drawing.' },
-  { cat: 'photo', title: 'Shadow self', desc: 'Photograph your own shadow somewhere interesting.' },
+  { cat: 'photo', title: 'Shadow self', desc: 'Find somewhere interesting to cast your own shadow.' },
   { cat: 'photo', title: 'A door worth opening', desc: 'Find the most interesting door you can.' },
-  { cat: 'photo', title: 'Mirror world', desc: 'Photograph a reflection in a puddle, window or lake.' },
-  { cat: 'photo', title: 'Three of a kind', desc: 'Find three of the same thing in one shot.' },
+  { cat: 'photo', title: 'Mirror world', desc: 'Find a reflection in a puddle, window or lake.' },
+  { cat: 'photo', title: 'Three of a kind', desc: 'Find three of the same thing side by side.' },
   { cat: 'photo', title: 'Tiny world', desc: 'Get really close to something small.' },
   { cat: 'photo', title: 'Funny sign', desc: 'Find a sign with a funny or odd name.' },
   { cat: 'photo', title: 'New flavour', desc: 'Try a food you have never had before.' },
-  { cat: 'photo', title: 'Look up', desc: 'Photograph something above head height that people never notice.' },
-  { cat: 'photo', title: 'Old meets new', desc: 'Get an old building and a new one in the same shot.' },
-  { cat: 'nature', title: 'Wildflower', desc: 'Photograph a flower growing wild.' },
-  { cat: 'nature', title: 'Feathered friend', desc: 'Photograph a bird.' },
+  { cat: 'photo', title: 'Look up', desc: 'Find something above head height that people never notice.' },
+  { cat: 'photo', title: 'Old meets new', desc: 'Find an old building next to a new one.' },
+  { cat: 'nature', title: 'Wildflower', desc: 'Find a flower growing wild.' },
+  { cat: 'nature', title: 'Feathered friend', desc: 'Watch a bird for a minute.' },
   { cat: 'nature', title: 'Bug’s life', desc: 'Find an insect (from a respectful distance).' },
 ];
 const DEEDS = [
-  { cat: 'deed', title: 'Litter hero', desc: 'Pick up 5 pieces of litter and bin them. Photograph your haul.' },
-  { cat: 'deed', title: 'Kind note', desc: 'Leave a kind note for someone and photograph it before you do.' },
-  { cat: 'deed', title: 'Thank a local', desc: 'Thank someone working in a local shop. Photograph the shop front.' },
+  { cat: 'deed', title: 'Litter hero', desc: 'Pick up 5 pieces of litter and bin them.' },
+  { cat: 'deed', title: 'Kind note', desc: 'Leave a kind note for someone to find.' },
+  { cat: 'deed', title: 'Thank a local', desc: 'Thank someone working in a local shop.' },
   { cat: 'deed', title: 'Plant parent', desc: 'Water a plant (yours, a neighbour’s, or a thirsty street tree).' },
   { cat: 'deed', title: 'Free library', desc: 'Leave a book in a street library or donate one.' },
 ];
@@ -338,12 +338,20 @@ export function allQuests(state) {
   return [...d, ...w];
 }
 
+// Quests made before photos left the game are saved with photo wording: bring them up to date.
+export function updateOldQuests(state) {
+  const now = Object.fromEntries([...ANYWHERE, ...DEEDS].map((q) => [q.title, q.desc]));
+  for (const { quests = [] } of Object.values(state.anchors)) {
+    for (const q of quests) q.desc = (q.lat == null && now[q.title]) || q.desc.replace(/\s*Photo bonus: [^.]+\./, '');
+  }
+}
+
 export function findQuest(state, id) { return allQuests(state).find((q) => q.id === id); }
 
 // Filter label for any quest (older saved quests may lack a type).
 export function questType(q) {
   if (q.type) return q.type;
-  if (q.lat == null) return q.cat === 'deed' ? 'Good deeds' : 'Photo challenges';
+  if (q.lat == null) return q.cat === 'deed' ? 'Good deeds' : 'Spot it';
   return CATS[q.cat]?.label || 'Other';
 }
 
