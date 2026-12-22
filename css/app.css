@@ -318,9 +318,6 @@ body:has(.toast) .gps-status { visibility: hidden; }
 }
 .qp-body { padding: 9px 13px 12px; }
 .qp-body p { font-size: 15px; line-height: 20px; }
-.qp-body .qp-photo { display: flex; gap: 7px; margin-top: 4px; font-size: 14px; line-height: 19px; color: #4a4a52; }
-.qp-photo b { white-space: nowrap; }
-.qp-photo .ico { color: var(--c); }
 .qp-stats { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
 .qp-stats div:nth-child(2) { text-align: center; }
 .qp-stats div:nth-child(3) { text-align: right; }
@@ -329,7 +326,6 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .qp-actions { display: flex; gap: 8px; }
 .qp-actions .btn { flex: 1; min-width: 0; height: 46px; padding: 0 6px; gap: 6px; font-size: 16px; white-space: nowrap; }
 .qp-main { background: var(--c); color: #fff; }
-.qp-alt { background: var(--t); color: var(--c); }
 
 /* ---------- Explore: quest cards over the map ---------- */
 .explore { position: absolute; z-index: 17; inset: 0 0 var(--tabs); pointer-events: none; }
@@ -561,22 +557,8 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .switch.on { background: #30b158; }
 .switch.on::before { transform: translateX(20px); }
 
-/* ---------- Camera ---------- */
+/* ---------- Full-screen layers ---------- */
 .overlay { position: fixed; inset: 0; z-index: 100; }
-#camera { background: #000; color: #fff; display: flex; flex-direction: column; }
-.cam-top { display: flex; align-items: center; gap: 10px; padding: calc(var(--safe-top) + 8px) 12px 8px; z-index: 2; }
-.cam-title { flex: 1; text-align: center; font-family: var(--rounded); font-weight: 800; font-size: 17px; line-height: 20px; }
-.cam-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .18); display: grid; place-items: center; flex: none; }
-#cam-video, #cam-preview { flex: 1; width: 100%; min-height: 0; object-fit: cover; background: #111; }
-#cam-preview { object-fit: contain; }
-.cam-hint { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); bottom: calc(var(--safe-bottom) + 130px); padding: 9px 16px; border-radius: 18px; background: #fff; color: var(--text); text-align: center; font-size: 15px; line-height: 19px; font-weight: 600; }
-.cam-hint:empty { display: none; }
-.cam-bottom { padding: 18px 16px calc(var(--safe-bottom) + 18px); }
-.cam-row { display: flex; justify-content: center; gap: 12px; }
-.cam-row .btn { flex: 1; max-width: 200px; }
-.cam-row .btn.ghost { background: rgba(255, 255, 255, .2); }
-.shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #000, 0 0 0 9px var(--accent); }
-.shutter:active { transform: scale(.92); }
 
 /* ---------- Dialogs ---------- */
 .modal { background: rgba(20, 20, 40, .5); display: grid; place-items: center; padding: 20px; }
@@ -623,7 +605,6 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .modal.pop .modal-card { background: #fff; padding: 7px; border-radius: 24px; }
 .modal.pop { --t: #f1f0f6; --m: #dcd9ea; }
 .modal.pop .modal-card p { font-size: 15px; line-height: 20px; }
-.modal.pop .modal-card .qp-photo { font-size: 14px; line-height: 19px; }
 
 /* Full-screen moments: card reveal, level up, yearly recap. */
 .modal.burst { padding: 0; background: repeating-conic-gradient(from 5deg at 50% 46%, var(--t) 0 10deg, var(--m2) 10deg 20deg); --t: #e4e2ee; --m2: #d3d0e2; }

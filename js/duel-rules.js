@@ -25,7 +25,7 @@ export function statsOf(card) {
   const rarity = LEVELS[card.rarity] ? card.rarity : 'common';
   const order = card.pin ? ORDER[card.pin] : ORDER_BY_CAT[card.cat];
   const stats = Object.fromEntries(IDS.map((id) => [id, order ? LEVELS[rarity][order.indexOf(id)] : ALL_ROUND[rarity]]));
-  if (card.photo || card.photoKey) { // a photo adds 1 to the best stat that isn't full yet
+  if (card.photo || card.photoKey) { // cards from when the game had photos keep their extra point
     const best = (order || IDS).find((id) => stats[id] < MAX);
     stats[best]++;
   }

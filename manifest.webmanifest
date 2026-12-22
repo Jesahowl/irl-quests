@@ -1,7 +1,7 @@
 {
   "name": "IRL Quests",
   "short_name": "IRL Quests",
-  "description": "Real-world quests. Real photos. Collect the world around you.",
+  "description": "Real-world quests. Collect the world around you.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

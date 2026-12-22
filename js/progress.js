@@ -14,7 +14,8 @@ export function levelInfo(xp) {
 // ---------- Skills ----------
 export const SKILLS = {
   explorer: { name: 'Explorer', sticker: 'boots', colour: '#1c7a3e', short: 'More XP and items from walking', desc: '+15% walking XP and +10% item drop chance per point.' },
-  photographer: { name: 'Photographer', sticker: 'camera', colour: '#1f5fd0', short: 'Better cards when you add a photo', desc: 'Better card odds per point when you add a photo.' },
+  // Saved as "photographer" from when the game had photos, so points already spent still count.
+  photographer: { name: 'Collector', sticker: 'tab-cards', colour: '#1f5fd0', short: 'Better cards from every quest', desc: 'Better card odds per point on every quest.' },
   socialite: { name: 'Socialite', sticker: 'deed', colour: '#c2255c', short: 'More XP from Local and Good deeds', desc: '+15% XP from Local and Good-deed quests per point.' },
 };
 export const SKILL_MAX = 5;
@@ -29,12 +30,12 @@ export const GEAR = [
   { id: 'cap', name: 'Trail Cap', sticker: 'cap', slot: 'head', level: 2, bonus: '+5% XP' },
   { id: 'pack', name: 'Day Pack', sticker: 'pack', slot: 'back', level: 3, bonus: 'Chance of a bonus item' },
   { id: 'boots', name: 'Wander Boots', sticker: 'boots', slot: 'feet', level: 4, bonus: '+10% walking XP' },
-  { id: 'lens', name: 'Prism Lens', sticker: 'lens', slot: 'hand', level: 5, bonus: 'Better card odds with photos' },
+  { id: 'lens', name: 'Prism Lens', sticker: 'lens', slot: 'hand', level: 5, bonus: 'Better card odds' },
   { id: 'crown', name: 'Leaf Crown', sticker: 'crown', slot: 'head', level: 7, bonus: '+10% Nature XP' },
   { id: 'map', name: 'Old Map', sticker: 'oldmap', slot: 'hand', level: 8, bonus: '+10% Mystery XP' },
   { id: 'cape', name: 'Explorer’s Cape', sticker: 'cape', slot: 'back', level: 10, bonus: '+10% XP' },
   { id: 'tophat', name: 'Top Hat', sticker: 'tophat', slot: 'head', level: 12, bonus: '+15% Local XP' },
-  { id: 'camera', name: 'Golden Camera', sticker: 'camera', slot: 'hand', level: 15, bonus: 'Much better card odds with photos' },
+  { id: 'camera', name: 'Golden Magnifier', sticker: 'magnifier', slot: 'hand', level: 15, bonus: 'Much better card odds' },
 ];
 export function equippedGear(state) {
   return Object.values(state.equipped).map((id) => GEAR.find((g) => g.id === id)).filter(Boolean);
@@ -89,10 +90,10 @@ export const RARITIES = [
   { id: 'epic', name: 'Epic', weight: 4, xp: 60 },
   { id: 'legendary', name: 'Legendary', weight: 1, xp: 150 },
 ];
-export function rollRarity(state, quest, { minRare = false, photo = false } = {}) {
-  let luck = photo ? 0.4 + state.skillsSpent.photographer * 0.12 : 0;
-  if (photo && hasGear(state, 'lens')) luck += 0.15;
-  if (photo && hasGear(state, 'camera')) luck += 0.35;
+export function rollRarity(state, quest, { minRare = false } = {}) {
+  let luck = state.skillsSpent.photographer * 0.12;
+  if (hasGear(state, 'lens')) luck += 0.15;
+  if (hasGear(state, 'camera')) luck += 0.35;
   if (quest.tier === 'weekly') luck += 0.6;
   if (quest.cat === 'mystery') luck += 0.2;
   // Luck shifts weight from common toward the rarer tiers.

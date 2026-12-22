@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <title>IRL Quests</title>
   <meta name="theme-color" content="#eceeff" />
-  <meta name="description" content="Real-world quests. Real photos. Collect the world around you." />
+  <meta name="description" content="Real-world quests. Collect the world around you." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -23,7 +23,6 @@
   <link rel="modulepreload" href="js/progress.js" />
   <link rel="modulepreload" href="js/store.js" />
   <link rel="modulepreload" href="js/util.js" />
-  <link rel="modulepreload" href="js/camera.js" />
   <link rel="modulepreload" href="js/map.js" />
   <link rel="modulepreload" href="js/map-style.js" />
   <link rel="preload" as="script" href="vendor/maplibre/maplibre-gl.js" />
@@ -111,29 +110,6 @@
       <button data-screen="feed"><img src="./icons/tabs/feed.svg" alt="" width="30" height="30" draggable="false" />Journal</button>
       <button data-screen="me"><img src="./icons/tabs/me.svg" alt="" width="30" height="30" draggable="false" />Me</button>
     </nav>
-  </div>
-
-  <!-- Camera overlay -->
-  <div id="camera" class="overlay hidden" aria-modal="true" role="dialog">
-    <div class="cam-top">
-      <button id="cam-close" class="cam-btn" aria-label="Close camera"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="cam-title" id="cam-title">Quest</div>
-      <button id="cam-flip" class="cam-btn" aria-label="Flip camera"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 13.7-4.7L20 8.5M20 4v4.5h-4.5M20 13a8 8 0 0 1-13.7 4.7L4 15.5M4 20v-4.5h4.5"/></svg></button>
-    </div>
-    <video id="cam-video" playsinline autoplay muted></video>
-    <canvas id="cam-canvas" class="hidden"></canvas>
-    <img id="cam-preview" class="hidden" alt="Your proof photo" />
-    <div class="cam-hint" id="cam-hint"></div>
-    <div class="cam-bottom">
-      <div id="cam-shoot-row" class="cam-row">
-        <button id="cam-shutter" class="shutter" aria-label="Take photo"></button>
-      </div>
-      <div id="cam-confirm-row" class="cam-row hidden">
-        <button id="cam-retake" class="btn ghost">Retake</button>
-        <button id="cam-use" class="btn primary">Use photo</button>
-      </div>
-    </div>
-    <input id="cam-file" type="file" accept="image/*" capture="environment" class="hidden" />
   </div>
 
   <!-- Duels and comparing cards -->

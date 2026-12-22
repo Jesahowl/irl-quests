@@ -11,7 +11,7 @@ export const PLACE_STICKERS = {
   art: 'Art', history: 'History', view: 'View', library: 'Library',
 };
 // A quest can name its sticker in q.pin; otherwise its category decides.
-export const placeSticker = (q) => (q.cat === 'photo' ? 'camera' : [q.pin, q.cat].find((n) => Object.hasOwn(PLACE_STICKERS, n)) || 'explore');
+export const placeSticker = (q) => (q.cat === 'photo' ? 'magnifier' : [q.pin, q.cat].find((n) => Object.hasOwn(PLACE_STICKERS, n)) || 'explore');
 export const questSticker = (q) => (q.tier === 'weekly' ? 'weekly' : placeSticker(q));
 
 // Names starting with "tab-" reuse a tab bar icon.
@@ -20,7 +20,6 @@ export const sticker = (name, cls = '') => `<img class="stk ${cls}" src="${stick
 
 // ---------- Line icons ----------
 const ICONS = {
-  camera: '<path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   directions: '<path d="M20 4L4 11l7 2 2 7z" fill="currentColor"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
