@@ -153,3 +153,16 @@ body:has(.toast) .weather-now { visibility: hidden; }
   .weather i, .egg-stage.ready > div, .pairs.won .pair { animation: none; }
   .pair > span { transition: none; }
 }
+
+/* ---------- Timed captures ---------- */
+.cap { margin: 0 0 11px; }
+.cap > div:first-child { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; line-height: 20px; font-weight: 700; }
+.cap b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.cap .pal-bar { height: 12px; border-radius: 6px; }
+.cap .pal-bar i { border-radius: 6px; background: var(--c); transition: width 1s linear; }
+[data-cap-note] b { color: var(--text); font-variant-numeric: tabular-nums; }
+.qp-main:disabled { opacity: .55; }
+/* A ring on the ground around the pin fills up as you capture it. */
+.capturing::before { content: ''; position: absolute; left: 50%; bottom: -30px; width: 104px; height: 60px; border-radius: 50%; transform: translateX(-50%); pointer-events: none; background: conic-gradient(var(--c) var(--part), rgba(50, 40, 120, .3) 0); -webkit-mask: radial-gradient(closest-side, transparent 76%, #000 78%); mask: radial-gradient(closest-side, transparent 76%, #000 78%); }
+.capturing .pin { position: relative; }
+@media (prefers-reduced-motion: reduce) { .cap .pal-bar i { transition: none; } }

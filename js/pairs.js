@@ -1,5 +1,5 @@
 // The mini game that finishes a quest: match all six pairs before the time runs out.
-import { $, $$, esc } from './util.js';
+import { $, $$ } from './util.js';
 import { sticker, coinPill, placeSticker, catHue, PLACE_STICKERS } from './looks.js';
 import { openPage, closePage } from './page.js';
 
@@ -15,8 +15,8 @@ const mix = (list) => {
   return a;
 };
 
-// onWin(firstTry) runs once, when every pair is found. Leaving early just closes the game: the quest stays open.
-export function playPairs(q, onWin) {
+// intro: the line above the board. onWin(firstTry) runs once, when every pair is found. Leaving early just closes the game: the quest stays open.
+export function playPairs(q, intro, onWin) {
   const own = placeSticker(q);
   let tries = 0;
   let timer = 0;
@@ -33,7 +33,7 @@ export function playPairs(q, onWin) {
 
     openPage({
       title: 'Find the pairs', cls: 'pairs', right: tries === 1 ? coinPill(`+${FIRST_TRY_COINS}`) : '', closed: () => { clearInterval(timer); if (won) onWin(tries === 1); },
-      html: `<p class="page-intro">${q.place ? `You’re at ${esc(q.place)}. ` : ''}Match all six pairs to finish your quest.</p>
+      html: `<p class="page-intro">${intro()}</p>
         <div class="pairs-time hue"><b data-left>${left} s</b><div class="pal-bar"><i></i></div><span data-found aria-live="polite">0 of ${PAIRS}</span></div>
         <div class="pairs-grid">${cards.map((c, i) => `<button class="pair hue" style="${c.style}" data-pair="${i}" aria-label="Card ${i + 1}, face down"><span><i class="pair-back">${sticker('explore')}</i><i class="pair-face">${sticker(c.name)}</i></span></button>`).join('')}</div>`,
       bind: (root) => {

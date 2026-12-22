@@ -29,7 +29,7 @@ let meMarker = null;
 let questMarkers = new Map();
 let following = true;
 let onMapTap = null;
-let reach = null; // { m: check-in radius in metres, at: where the circle is drawn }
+let reach = null; // { m: capture radius in metres, at: where the circle is drawn }
 
 // The map library is most of the download, so the rest of the game starts without waiting for it.
 const load = (tag, props) => new Promise((resolve, reject) => {
@@ -114,7 +114,7 @@ export function setAvatar(src) {
   if (img && img.getAttribute('src') !== src) img.src = src;
 }
 
-// ---------- The dashed circle: how close a quest must be to check in ----------
+// ---------- The dashed circle: how close a quest must be to capture it ----------
 function reachShape() {
   const ring = Array.from({ length: 65 }, (_, i) => { const p = offset(reach.at, reach.m, (i % 64) * 5.625); return [p.lng, p.lat]; });
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
@@ -272,7 +272,7 @@ export function setQuests(quests, completed, onSelect) {
   for (const [id, m] of questMarkers) if (!keep.has(id)) { m.remove(); questMarkers.delete(id); }
 }
 
-// Each pin's distance, with the closest quest standing out. describe(quest) gives { away, name, ready, hue },
+// Each pin's distance, with the closest quest standing out. describe(quest) gives { away, name, ready, part, hue } (part: how much is captured, 0 to 1),
 // or null for a finished quest. Runs with every GPS reading, so it only touches what changed.
 export function setNear(describe) {
   const list = [...questMarkers.values()].map((m) => ({ el: m.getElement(), info: describe(m.quest) }));
@@ -283,7 +283,10 @@ export function setNear(describe) {
     if (label.textContent !== text) label.textContent = text;
     x.el.classList.toggle('ready', !!x.info?.ready);
     x.el.classList.toggle('next', x === next);
-    if (x === next) x.el.style.setProperty('--c', x.info.hue);
+    const part = x.info?.part ?? null;
+    x.el.classList.toggle('capturing', part != null);
+    if (part != null) x.el.style.setProperty('--part', `${part * 100}%`);
+    if (x === next || part != null) x.el.style.setProperty('--c', x.info.hue);
   }
 }
 

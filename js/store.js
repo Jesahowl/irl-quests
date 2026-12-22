@@ -11,6 +11,7 @@ export function defaultState() {
     items: {}, // itemId -> count
     cards: [], // see cards.js
     completed: {}, // questId -> ts
+    capture: {}, // quests you've spent time at but not finished (see capture.js)
     achievements: {}, // id -> ts
     feed: [],
     walk: { totalM: 0, todayM: 0, day: '', sinceDropM: 0 }, // plus days: metres for each day, and goalWeek (see week-goal.js)
