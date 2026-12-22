@@ -40,7 +40,8 @@ export function tradingCard({ name, title, hue = '', style = '', tag = '', foot 
   const art = photoKey
     ? `<div class="tc-art tc-photo" data-photo="${esc(photoKey)}"></div>${sticker(name, 'tc-corner')}`
     : `<div class="tc-art">${sticker(name)}</div>`;
-  return `<${el} class="tc hue ${hue} ${cls}" style="${style}" ${attrs}><div class="tc-box"><div class="tc-frame">
+  const long = title.length > 34 ? 'long' : ''; // set smaller, so the whole title fits on two lines
+  return `<${el} class="tc hue ${hue} ${cls} ${long}" style="${style}" ${attrs}><div class="tc-box"><div class="tc-frame">
     <div class="tc-pic">${art}${tag ? `<span class="tc-tag">${esc(tag)}</span>` : ''}</div>
     <div class="tc-title"><span>${esc(title)}</span></div>
     ${foot ? `<div class="tc-foot">${foot}</div>` : ''}

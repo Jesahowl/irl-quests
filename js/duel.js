@@ -155,13 +155,22 @@ export function createDuels(game) {
         <div class="lane-result" ${flipped === s.id ? 'aria-live="polite"' : ''}>${result === null ? '' : result > 0 ? 'You win' : result < 0 ? 'You lose' : 'Tied'}</div>
       </div>`;
     }).join('');
+    // While flipping, the hand makes way for what just happened.
+    const last = flipping ? STATS.find((s) => s.id === (flipped || shown[0])) : null;
+    let call = '';
+    if (last) {
+      const [me, them] = [statsOf(mine[last.id])[last.id], statsOf(theirs[last.id])[last.id]];
+      const win = winnerAt(last.id, mine[last.id], theirs[last.id]);
+      const why = me !== them ? `${me} against ${them}` : win ? `Both have ${me}, so the less rare card wins` : `Both have ${me}`;
+      call = `<p class="duel-call"><b>${win > 0 ? `You win ${last.name}!` : win < 0 ? `You lose ${last.name}` : `${last.name} is tied`}</b><span>${why}</span></p>`;
+    }
     const hint = flipping ? '' : ready ? 'Ready? Tap a place to change it.' : held ? 'Now tap a place.' : 'Tap a card, then a place.';
     draw('table', `
       <div class="duel-bar">${flipping ? '' : `<button class="round-btn" data-quit aria-label="Leave this duel">${icon('close')}</button>`}${sticker(rival.sticker)}
-        <div class="row-main"><h1 tabindex="-1">${rival.name}</h1><div class="row-sub">Win more places to win</div></div>
+        <div class="row-main"><h1 tabindex="-1">${rival.name}</h1><div class="row-sub">Most places wins</div></div>
         <div class="duel-score" role="img" aria-label="You ${score.you}, ${rival.name} ${score.rival}"><b>${score.you}</b><b>${score.rival}</b></div></div>
       <div class="lanes">${lanes}</div>
-      ${flipping ? '' : `<p class="duel-hint">${hint}</p>
+      ${flipping ? call : `<p class="duel-hint">${hint}</p>
         <div class="duel-five hand">${hand.map((c, i) => {
           const at = placeOf(c);
           return mini(c, statNumbers(c), 'button', `data-hand="${i}" aria-pressed="${held === c}" aria-label="${label(c)}${at ? ', placed' : ''}" ${at ? 'disabled' : ''}`, held === c ? 'picked' : at ? 'used' : '');
@@ -224,7 +233,7 @@ export function createDuels(game) {
     const n = prizesLeft();
     draw(`result ${won ? 'won' : ''}`, `${won ? game.confetti() : ''}
       <h1 tabindex="-1">${won ? 'You win!' : lost ? `${rival.name} wins` : 'It’s a draw'}</h1>
-      <p class="burst-text">${score.you} to ${score.rival} ${won ? 'against' : 'with'} ${rival.name}</p>
+      <p class="burst-text">${won ? `You beat ${rival.name} ${score.you} to ${score.rival}` : lost ? `They took ${plural(score.rival, 'place')}, you took ${score.you || 'none'}` : `${score.you} each with ${rival.name}`}</p>
       <div class="burst-main">${hero}<p class="burst-text">${story}</p></div>
       <div class="pills">${prize ? `<span class="pill">${sticker('star')}+${prize} XP</span>` : ''}<span class="pill">${sticker('tab-cards')}Cards kept</span></div>
       <p class="duel-note">${won && !prize ? 'You’ve had today’s prizes. Come back tomorrow for more.' : n ? `${plural(n, 'prize')} left today` : prize ? 'That was today’s last prize.' : 'No prizes left today'}</p>
@@ -270,7 +279,7 @@ export function createDuels(game) {
 
   const entry = () => {
     const left = prizesLeft();
-    return `<button class="group line tap duel-entry" data-duel>${sticker('owl')}<div class="row-main"><b>Duels</b><div class="row-sub">${left ? `Use your cards to win XP, ${plural(left, 'prize')} left today` : 'Play for fun, prizes are back tomorrow'}</div></div>${icon('next')}</button>`;
+    return `<button class="group line tap duel-entry" data-duel>${sticker('owl')}<div class="row-main"><b>Duels</b><div class="row-sub">${state.cards.length < PLACES ? `Collect ${PLACES} cards to start` : left ? `Win XP, ${plural(left, 'prize')} left today` : 'Play for fun, prizes are back tomorrow'}</div></div>${icon('next')}</button>`;
   };
   return { open, compare, entry };
 }

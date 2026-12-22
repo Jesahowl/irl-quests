@@ -4,6 +4,7 @@ import { $, $$, esc, timeLeftWeek } from './util.js';
 import { CATS } from './quests.js';
 import { RARITIES, rarityOf } from './progress.js';
 import { sticker, stickerSrc, questSticker, icon, catHue, tradingCard } from './looks.js';
+import { statStrip } from './duel.js';
 
 const SWIPE_PX = 90; // how far a card must be dragged to count as an answer
 const SWAP_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg>';
@@ -171,12 +172,11 @@ export function createSocial(source, game) {
       return;
     }
     const [o, after] = offers;
-    const foot = (c) => `<span>${esc(c.place)}</span><span>${esc(c.date)}</span>`;
     const same = o.gives.rarity === o.wants.rarity;
     root.innerHTML = `${head(`${offers.length} waiting`)}
       <div class="offer-stage hue r-${o.gives.rarity}">
-        ${after ? `<div class="offer-next">${socialCard(after.gives, { foot: foot(after.gives), tag: rarityOf(after.gives.rarity).name })}</div>` : ''}
-        <div class="offer-card">${socialCard(o.gives, { foot: foot(o.gives), tag: rarityOf(o.gives.rarity).name })}</div>
+        ${after ? `<div class="offer-next">${socialCard(after.gives, { foot: statStrip(after.gives), tag: rarityOf(after.gives.rarity).name })}</div>` : ''}
+        <div class="offer-card">${socialCard(o.gives, { foot: statStrip(o.gives), tag: rarityOf(o.gives.rarity).name })}</div>
       </div>
       <div class="offer-ask">${face(o.avatar)}<div class="row-main"><b>${esc(o.name)} wants your ${esc(o.wants.title)}</b><div class="row-sub">${rarityOf(o.gives.rarity).name} for ${same ? '' : 'your '}${rarityOf(o.wants.rarity).name}${o.youHave > 1 ? `, and you have ${o.youHave}` : ', your only one'}</div></div>
         <span class="offer-mine hue r-${o.wants.rarity}">${sticker(questSticker(o.wants))}</span></div>

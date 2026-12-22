@@ -10,7 +10,7 @@ import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.5'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.6'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -479,7 +479,7 @@ function questPopHTML(q) {
       <div class="qp-body">
         ${questTextHTML(q)}
         <dl class="qp-stats">
-          <div><dt>${q.lat == null ? 'Where' : 'Distance'}</dt><dd>${done ? 'Completed' : whereText(q)}</dd></div>
+          <div><dt>${done ? 'Status' : q.lat == null ? 'Where' : 'Distance'}</dt><dd>${done ? 'Done' : whereText(q)}</dd></div>
           <div><dt>Ends in</dt><dd>${q.tier === 'weekly' ? timeLeftWeek() : timeLeftToday()}</dd></div>
           <div><dt>Reward</dt><dd>${questXP(state, q)} XP</dd></div>
         </dl>
@@ -603,7 +603,7 @@ function photoTag(c) {
 
 function confetti() {
   // Kept to the edges so it never covers the title or the card.
-  const spots = [[7, 11], [19, 5], [84, 5], [92, 15], [4, 25], [94, 30], [6, 39], [90, 45], [5, 66], [93, 70], [17, 18], [81, 20]];
+  const spots = [[7, 11], [4, 3], [93, 4], [94, 17], [4, 25], [94, 30], [6, 39], [90, 45], [2, 66], [96, 71], [3, 52], [95, 57]];
   return `<div class="confetti" aria-hidden="true">${spots.map(([x, y], i) => `<i style="left:${x}%;top:${y}%;--i:${i}"></i>`).join('')}</div>`;
 }
 
@@ -740,7 +740,8 @@ function renderCards() {
   const root = $('#cards-content');
   const total = state.cards.length;
   if (!total) {
-    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div>${social ? social.entry('cards') : ''}<div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.</div>`;
+    root.innerHTML = `<div class="screen-head"><h1>Cards</h1></div>${social ? social.entry('cards') : ''}<div class="empty">${sticker('tab-cards')}No cards yet. Finish a quest to pull your first one.<button class="btn small primary" data-find>Find a quest</button></div>`;
+    root.querySelector('[data-find]').onclick = () => { showScreen('map'); setExplore(true); };
     return;
   }
   const showcase = cardsView === 'showcase';
