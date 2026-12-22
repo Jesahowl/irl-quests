@@ -1,0 +1,85 @@
+/* Frosted glass: the material used for bars, buttons and panels, loaded after the other styles.
+   Things that float over moving content really blur it. Panels that sit on the soft colour wash are
+   only see-through, which looks the same there and keeps scrolling smooth. */
+:root {
+  --bg: #eceeff;
+  --muted: #4d4d5b;
+  --tabbar-h: 66px;
+  --tab-gap: max(12px, calc(var(--safe-bottom) - 10px));
+  --tabs: calc(var(--tabbar-h) + var(--tab-gap));
+  --wash:
+    radial-gradient(90% 42% at 0% 22%, #c3b6ff, rgba(195, 182, 255, 0)),
+    radial-gradient(90% 42% at 100% 40%, #a5e1ff, rgba(165, 225, 255, 0)),
+    radial-gradient(100% 42% at 10% 76%, #ffcde2, rgba(255, 205, 226, 0)),
+    radial-gradient(90% 36% at 100% 100%, #c0f0cf, rgba(192, 240, 207, 0)),
+    var(--bg);
+  --glass: linear-gradient(160deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .58));
+  --glass-thin: linear-gradient(160deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .46));
+  --rim: inset 0 0 0 1px rgba(255, 255, 255, .85), inset 0 1.5px 2px #fff;
+  --lift: 0 8px 24px rgba(50, 40, 120, .16);
+  --blur: blur(18px) saturate(1.8);
+}
+
+/* ---------- The colour wash behind every screen ---------- */
+.screen:not(#screen-map), .duel, .social.social { background: var(--wash); }
+.stage { background: none; }
+
+/* What scrolls up blurs away behind the top bar. */
+.screen:not(#screen-map)::before {
+  background: linear-gradient(rgba(236, 238, 255, .55), rgba(236, 238, 255, 0));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent);
+}
+
+/* And what runs under the floating tab bar fades at the bottom edge. */
+.screen:not(#screen-map)::after {
+  content: ''; position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: calc(var(--tabs) + 10px); pointer-events: none;
+  background: linear-gradient(rgba(236, 238, 255, 0), rgba(236, 238, 255, .8)); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  -webkit-mask: linear-gradient(transparent, #000 75%); mask: linear-gradient(transparent, #000 75%);
+}
+
+/* ---------- Floating glass ---------- */
+#hud, .explore-btn, .fab, .gps-status, .ex-pill:not(.active), .ex-close, .toast, .duel-bar {
+  background: var(--glass); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+#hud { border-radius: 31px; padding-left: 10px; }
+.gps-status { border-radius: 18px; }
+.ex-panel, .modal-card { background: linear-gradient(160deg, rgba(250, 250, 255, .92), rgba(238, 240, 255, .84)); box-shadow: var(--rim), var(--shadow-l); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.ex-panel { border-radius: 28px; }
+.modal-card { border-radius: 34px; }
+.burst .modal-card { background: none; box-shadow: none; border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* The tab bar floats above the bottom edge. */
+#tabbar {
+  left: 14px; right: 14px; bottom: var(--tab-gap); height: var(--tabbar-h); padding: 4px; border: 0; border-radius: 33px;
+  background: var(--glass-thin); box-shadow: var(--rim), 0 10px 30px rgba(50, 40, 120, .24); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+#tabbar button { border-radius: 29px; color: #3f3f4c; transition: background .25s; }
+#tabbar .active { background: rgba(91, 76, 245, .15); color: #4335d6; }
+
+/* ---------- Panels on the wash ---------- */
+.stamps, .group, .skill, .tile:not(.on), .empty, .stat-row > div, .calendar, .tag, .party.party, .post.post, .offer-ask.offer-ask, .league.league {
+  background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09);
+}
+.tile.on { background: rgba(255, 255, 255, .8); }
+.tile.locked { background: rgba(255, 255, 255, .34); }
+.stamps, .group, .calendar { border-radius: 24px; }
+.skill, .tile { border-radius: 22px; }
+.line + .line { border-color: rgba(70, 60, 140, .13); }
+.tick-in { border-radius: 22px; background: rgba(255, 255, 255, .76); }
+.tick { filter: drop-shadow(0 4px 9px rgba(50, 40, 120, .15)); }
+.tick.done .tick-stub { background: rgba(255, 255, 255, .5); border-left-color: #b3b3c4; }
+.rarities > :not(.active) { background: rgba(255, 255, 255, .6); box-shadow: var(--rim); }
+.tabs { border-radius: 23px; padding: 4px; background: var(--glass-thin); box-shadow: var(--rim), 0 4px 14px rgba(50, 40, 120, .09); }
+.tabs button { border-radius: 19px; height: 38px; }
+.tabs button.active { box-shadow: 0 2px 8px rgba(50, 40, 120, .2); }
+.month-nav .round-btn, .duel .round-btn, .social .round-btn { background: rgba(255, 255, 255, .66); box-shadow: var(--rim); }
+.medal i { background: rgba(255, 255, 255, .7); }
+.chip:not(.active), .btn.ghost, .modal-card .btn.ghost { background: rgba(255, 255, 255, .72); box-shadow: var(--rim); }
+.xpbar { background: rgba(70, 60, 140, .16); }
+.day:disabled { color: #83838f; }
+.day.today { color: #4335d6; }
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: #fff; --glass-thin: #fff; --wash: var(--bg); --blur: none; }
+}
