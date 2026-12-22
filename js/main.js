@@ -10,7 +10,7 @@ import { createDuels, statStrip, statBars } from './duel.js';
 import { openCamera } from './camera.js';
 import * as MapView from './map.js';
 
-const APP_BUILD = '2026-12-22.11'; // shown in Me › Settings so we can tell which version is running
+const APP_BUILD = '2026-12-22.12'; // shown in Me › Settings so we can tell which version is running
 const DEFAULT_POS = { lat: -34.9285, lng: 138.6007, acc: 20 }; // Adelaide, for test mode
 const state = loadState();
 useMiles(state.settings.miles);
@@ -736,8 +736,7 @@ function renderHUD() {
   $('#hud-avatar').innerHTML = sticker(avatarSticker());
   MapView.setAvatar(stickerSrc(avatarSticker()));
   $('#hud-level').textContent = li.level;
-  $('#hud-name').textContent = state.player.name;
-  $('#hud-xpfill').style.width = `${(li.into / li.need) * 100}%`;
+  $('#hud-profile').style.setProperty('--p', `${(li.into / li.need) * 100}%`);
   $('#hud-streak').textContent = streak(state);
   $('#hud-walk').textContent = fmtDist(state.walk.day === dayKey() ? state.walk.todayM : 0);
 }
@@ -792,7 +791,7 @@ function renderCards() {
   const cards = state.cards.filter((c) => !rarityFilter || c.rarity === rarityFilter);
   const chips = `<div class="rarities">${RARITIES.map((r) => {
     const on = rarityFilter === r.id;
-    return `<button class="hue r-${r.id} ${on ? 'active' : ''}" data-r="${r.id}" aria-pressed="${on}"><b>${state.cards.filter((c) => c.rarity === r.id).length}</b>${r.name}</button>`;
+    return `<button class="hue r-${r.id} ${on ? 'active' : ''}" data-r="${r.id}" aria-pressed="${on}"><b>${state.cards.filter((c) => c.rarity === r.id).length}</b><span>${r.name}</span></button>`;
   }).join('')}</div>`;
   const none = `<div class="empty">${sticker('tab-cards')}No ${rarityFilter ? rarityOf(rarityFilter).name : ''} cards yet.</div>`;
   let deck = [];
@@ -892,6 +891,14 @@ const toggle = (label, attr, on) => `<button class="switch ${on ? 'on' : ''}" ro
 // A settings row shaped like a luggage tag. With attr, the whole tag is a button.
 const tag = (colour, title, sub, right, attr = '') => `<${attr ? 'button' : 'div'} class="tag" style="--c:${colour}" ${attr}><i></i><div class="row-main"><b>${title}</b><div class="row-sub">${sub}</div></div>${right}</${attr ? 'button' : 'div'}>`;
 
+// The recap banner's three cards: your best of the year, with the top one in the middle.
+function recapFan() {
+  const year = new Date().getFullYear();
+  const best = state.cards.filter((c) => new Date(c.ts).getFullYear() === year).sort(bestFirst).slice(0, 3);
+  const picks = best.length === 3 ? [best[1], best[2], best[0]].map((c) => [questSticker(c), c.rarity]) : [['mystery', 'epic'], ['nature', 'rare'], ['star', 'legendary']];
+  return `<span class="recap-fan" aria-hidden="true">${picks.map(([name, rarity]) => `<i class="hue r-${rarity}">${sticker(name)}</i>`).join('')}</span>`;
+}
+
 const since = (ts) => new Date(ts).toLocaleDateString(undefined, new Date(ts).getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'short', year: 'numeric' });
 
 function showMedal(a) {
@@ -933,10 +940,10 @@ function renderMe() {
 
     ${head('Skill paths', `<span class="${free > 0 ? 'hot' : ''}">${free > 0 ? `${free} point${free > 1 ? 's' : ''} to spend` : '1 point per level'}</span>`)}
     <div class="skills">
-      ${Object.entries(SKILLS).map(([id, k]) => `<button class="skill" data-skill="${id}" aria-label="${k.name}, ${state.skillsSpent[id]} of ${SKILL_MAX}">${sticker(k.sticker)}<b>${k.name}</b>${dots(state.skillsSpent[id])}</button>`).join('')}
+      ${Object.entries(SKILLS).map(([id, k]) => `<button class="skill hue" style="--c:${k.colour}" data-skill="${id}" aria-label="${k.name}, ${state.skillsSpent[id]} of ${SKILL_MAX}"><span class="skill-pic">${sticker(k.sticker)}</span><div><b>${k.name}</b>${k.short}${dots(state.skillsSpent[id])}</div>${free > 0 && state.skillsSpent[id] < SKILL_MAX ? `<i>${icon('plus')}</i>` : ''}</button>`).join('')}
     </div>
 
-    <button class="group line tap" data-recap>${sticker('weekly')}<div class="row-main"><b>Your ${new Date().getFullYear()} recap</b><div class="row-sub">Your year in quests and cards</div></div>${icon('next')}</button>
+    <button class="recap-banner" data-recap><b>Your ${new Date().getFullYear()} recap</b><span>Your year in quests and cards</span>${recapFan()}</button>
 
     ${social ? social.entry('me') : ''}
 
@@ -950,12 +957,11 @@ function renderMe() {
     ${ahead.length ? `<div class="road-head"><b>Coming up</b><span>${li.need - li.into} XP to level ${li.level + 1}</span></div>
     <div class="road">${ahead.map((g) => `<div><div class="road-pic">${sticker(g.sticker)}<em>Level ${g.level}</em></div><b>${esc(g.name)}</b>${esc(g.bonus)}</div>`).join('')}</div>` : ''}
 
-    ${head('Items', 'Tap to use')}
-    <div class="tiles two">
+    ${head('Items', 'Tap to see or use')}
+    <div class="shelf">
       ${Object.entries(ITEMS).map(([id, it]) => {
         const n = state.items[id] || 0;
-        return `<button class="tile ${n ? '' : 'locked'}" data-item="${id}" ${n ? '' : 'disabled'}>
-          ${n ? `<span class="count">${n}</span>` : ''}${sticker(it.sticker)}<b>${esc(it.name)}</b><span>${esc(it.desc)}</span></button>`;
+        return `<button class="${n ? '' : 'none'}" data-item="${id}" aria-label="${esc(it.name)}, ${n}">${sticker(it.sticker)}${n ? `<span class="count">${n}</span>` : ''}<b>${esc(it.name)}</b></button>`;
       }).join('')}
     </div>
     <p class="section-note">You find an item every ${fmtDist(DROP_EVERY_M)} you walk.${active.length ? ` ${active.join('. ')}.` : ''}</p>
@@ -968,13 +974,11 @@ function renderMe() {
 
     ${head('Coming next')}
     <p class="section-note coming-note">Tap one to try it early, with made-up players.</p>
-    <div class="group">
-      ${[['fox', 'Parties', 'Team up with friends or nearby players for +25% XP', 'parties'], ['weekly', 'Leaderboards', 'Weekly local and friends rankings', 'league'], ['tab-cards', 'Trading', 'Swap cards with other players', 'offers'], ['tab-feed', 'Friends’ cards', 'See what your friends find', 'friends'], ['local', 'Sponsored local quests', 'Real perks from local businesses']]
-        .map(([n, t, d, page]) => {
-          const inside = `${sticker(n)}<div class="row-main"><b>${t}</b><div class="row-sub">${d}</div></div>`;
-          return page ? `<button class="line tap" data-try="${page}">${inside}${icon('next')}</button>` : `<div class="line">${inside}</div>`;
-        }).join('')}
+    <div class="soon">
+      ${[['#c2410c', ['bear', 'fox', 'penguin'], 'Parties', 'Team up for +25% XP', 'parties'], ['#8f5a00', ['star', 'weekly', 'crown'], 'Leaderboards', 'Climb the leagues weekly', 'league'], ['#1f5fd0', ['owl', 'tab-cards', 'frog'], 'Trading', 'Swap cards with players', 'offers'], ['#7d22cf', ['panda', 'camera', 'unicorn'], 'Friends’ cards', 'See what they find', 'friends']]
+        .map(([colour, art, t, d, page]) => `<button class="hue" style="--c:${colour}" data-try="${page}"><span>${art.map((n) => sticker(n)).join('')}</span><b>${t}</b>${d}</button>`).join('')}
     </div>
+    <div class="group line soon-more">${sticker('local')}<div class="row-main"><b>Sponsored local quests</b><div class="row-sub">Real perks from local businesses</div></div></div>
 
     ${head('Settings')}
     <div class="bag">
@@ -1015,7 +1019,7 @@ function renderMe() {
     if (state.equipped[g.slot] === g.id) delete state.equipped[g.slot]; else state.equipped[g.slot] = g.id;
     save(); renderMe(); renderHUD();
   }));
-  $$('[data-item]', root).forEach((b) => (b.onclick = () => useItem(b.dataset.item)));
+  $$('[data-item]', root).forEach((b) => (b.onclick = () => showItem(b.dataset.item)));
   root.querySelector('[data-sim]').onclick = () => setSimulate(!state.settings.simulate);
   root.querySelector('[data-edit]').onclick = () => onboarding(true);
   root.querySelector('[data-recap]').onclick = showRecap;
@@ -1024,6 +1028,15 @@ function renderMe() {
     <p class="muted">This deletes your level, cards and photos from this phone. It can't be undone.</p>
     <div class="modal-actions"><button class="btn block danger-fill" data-yes>Delete my progress</button><button class="btn ghost block" data-close>Cancel</button></div>`,
   (r, close) => { r.querySelector('[data-yes]').onclick = async () => { close(); await resetState(); location.reload(); }; });
+}
+
+function showItem(id) {
+  const it = ITEMS[id];
+  const n = state.items[id] || 0;
+  showModal(`<div class="center skill-view">${sticker(it.sticker)}<h2>${esc(it.name)}</h2><p class="muted">${esc(it.desc)}</p><p class="muted small">${n ? `You have ${n}.` : 'You don’t have one yet. Keep walking to find items.'}</p>
+    <div class="modal-actions">${n ? '<button class="btn primary block" data-use>Use one</button>' : ''}<button class="btn ghost block" data-close>Close</button></div></div>`, (root, close) => {
+    root.querySelector('[data-use]')?.addEventListener('click', () => { close(); useItem(id); });
+  });
 }
 
 function useItem(id) {
@@ -1057,7 +1070,7 @@ function showRecap() {
         <div>${sticker('shoe')}<div><b>${fmtDist(state.walk.totalM)}</b>Walked</div></div>
         <div>${sticker('flame')}<div><b>${days}</b>Days</div></div>
       </div>
-      <div class="rarities">${RARITIES.map((r) => `<div class="hue r-${r.id}"><b>${cards.filter((c) => c.rarity === r.id).length}</b>${r.name}</div>`).join('')}</div>
+      <div class="rarities">${RARITIES.map((r) => `<div class="hue r-${r.id}"><b>${cards.filter((c) => c.rarity === r.id).length}</b><span>${r.name}</span></div>`).join('')}</div>
       ${topCat ? `<div class="group line">${sticker(placeSticker({ cat: topCat[0] }))}<div class="row-main">Your favourite kind of quest<b class="wide">${CATS[topCat[0]]?.label}</b></div></div>` : ''}
     </div>
     <div class="burst-actions"><button class="btn dark block" data-close>Close</button></div>
@@ -1066,23 +1079,41 @@ function showRecap() {
 
 // =============== Onboarding ===============
 function onboarding(edit = false) {
-  let avatar = state.player?.avatar || Object.keys(AVATARS)[0];
-  return showModal(`
-    <div class="modal-hero" id="ob-hero">${sticker(AVATARS[avatar] || 'explore')}</div>
-    <div class="center"><h2>${edit ? 'Edit explorer' : 'Welcome to IRL Quests'}</h2>
-    ${edit ? '' : '<p class="muted">Finish quests at real places around you to collect cards, level up and unlock gear.</p>'}</div>
-    <label class="field" for="ob-name">Explorer name</label>
-    <input type="text" id="ob-name" maxlength="20" placeholder="Your name" value="${esc(state.player?.name || '')}" />
-    <div class="field">Pick your companion</div>
-    <div class="avatar-pick">${Object.entries(AVATARS).map(([a, name]) => `<button data-av="${a}" class="${a === avatar ? 'active' : ''}" aria-label="${name}">${sticker(name)}</button>`).join('')}</div>
-    ${edit ? '' : '<p class="small muted">We’ll ask for your location and camera. Photos and progress stay on your phone.</p>'}
-    <div class="modal-actions"><button class="btn primary block" id="ob-go">${edit ? 'Save' : 'Start exploring'}</button></div>
-  `, (root, close) => {
-    $$('[data-av]', root).forEach((b) => (b.onclick = () => {
+  const names = Object.entries(AVATARS);
+  // On the welcome screen the companions sit in a row you swipe, starting on the fox with others on both sides.
+  const row = edit ? names : [...names.slice(-2), ...names.slice(0, -2)];
+  let avatar = edit ? state.player?.avatar || names[0][0] : names[1][0];
+  const picks = row.map(([a, name]) => `<button data-av="${a}" class="${a === avatar ? 'active' : ''}" aria-label="${name}" aria-pressed="${a === avatar}">${sticker(name)}</button>`).join('');
+  const field = `<input type="text" id="ob-name" maxlength="20" placeholder="Your name" aria-label="Explorer name" value="${esc(state.player?.name || '')}" />`;
+  const go = `<button class="btn primary block" id="ob-go">${edit ? 'Save' : 'Start exploring'}</button>`;
+  const html = edit
+    ? `<div class="modal-hero" id="ob-hero">${sticker(AVATARS[avatar] || 'explore')}</div>
+      <div class="center"><h2>Edit explorer</h2></div>
+      <label class="field" for="ob-name">Explorer name</label>${field}
+      <div class="field">Pick your companion</div>
+      <div class="avatar-pick">${picks}</div>
+      <div class="modal-actions">${go}</div>`
+    : `<div class="welcome-art">${['nature', 'local', 'beach', 'mystery', 'star', 'dogs'].map((n) => sticker(n)).join('')}<div id="ob-hero">${sticker(AVATARS[avatar])}</div></div>
+      <div class="welcome-text"><h1>Welcome to IRL Quests</h1><p>Finish quests at real places to collect cards, level up and unlock gear.</p>
+        ${field}</div>
+      <div class="companions" role="group" aria-label="Pick your companion">${picks}</div>
+      <div class="welcome-go">${go}<p>We’ll ask for your location and camera. Photos and progress stay on your phone.</p></div>`;
+  return showModal(html, (root, close) => {
+    const buttons = $$('[data-av]', root);
+    const choose = (b) => {
+      if (avatar === b.dataset.av) return;
       avatar = b.dataset.av;
-      $$('[data-av]', root).forEach((x) => x.classList.toggle('active', x === b));
+      buttons.forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', x === b); });
       $('#ob-hero', root).innerHTML = sticker(AVATARS[avatar]);
-    }));
+    };
+    const strip = $('.companions', root);
+    if (strip) {
+      const centre = (b) => b.offsetLeft + b.offsetWidth / 2 - strip.clientWidth / 2;
+      const nearest = () => buttons.reduce((a, b) => (Math.abs(centre(b) - strip.scrollLeft) < Math.abs(centre(a) - strip.scrollLeft) ? b : a));
+      strip.scrollLeft = centre($('.active', strip));
+      strip.onscroll = () => choose(nearest());
+      buttons.forEach((b) => (b.onclick = () => strip.scrollTo({ left: centre(b), behavior: 'smooth' })));
+    } else buttons.forEach((b) => (b.onclick = () => choose(b)));
     $('#ob-go', root).onclick = () => {
       const name = $('#ob-name', root).value.trim() || 'Explorer';
       const first = !state.player;
@@ -1094,10 +1125,9 @@ function onboarding(edit = false) {
       renderScreen();
       if (first) startGeolocation();
     };
-  });
+  }, { look: edit ? '' : 'welcome' });
 }
 
-// =============== Boot ===============
 function bindUI() {
   $$('#tabbar button').forEach((b) => (b.onclick = () => showScreen(b.dataset.screen)));
   $$('#quest-tabs button').forEach((b) => (b.onclick = () => { questTab = b.dataset.tab; renderQuests(); }));
