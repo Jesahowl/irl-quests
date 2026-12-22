@@ -49,11 +49,18 @@ export function tradingCard({ name, title, hue = '', style = '', tag = '', foot 
 }
 
 // ---------- Ticket ----------
-export function ticket({ name, title, sub, xp, cat, done = false, attrs = '' }) {
+export function ticket({ name, title, sub, xp, cat, badge = '', done = false, attrs = '' }) {
   return `<button class="tick hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}><div class="tick-in">
-    <div class="tick-main">${sticker(name)}<div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
+    <div class="tick-main"><div class="tick-pic">${sticker(name)}${badge ? sticker(badge, 'tick-badge') : ''}</div><div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
     <div class="tick-stub">${done ? '<span class="stamp">Done</span>' : `<b>${xp}</b><span>XP</span>`}</div>
   </div></button>`;
+}
+
+// ---------- Stamp strip: one sticker for each quest, in colour once it's done ----------
+export function stampStrip(label, items) {
+  const done = items.filter((i) => i.done).length;
+  return `<div class="stamps ${done === items.length ? 'full' : ''}"><div class="stamps-head"><b>${done === items.length ? 'All done!' : esc(label)}</b><span>${done} of ${items.length}</span></div>
+    <div class="stamps-row">${items.map((i) => `<div class="${i.done ? 'got' : ''}">${sticker(i.name)}${i.done ? icon('check') : ''}</div>`).join('')}</div></div>`;
 }
 
 // ---------- Swipe row ----------
