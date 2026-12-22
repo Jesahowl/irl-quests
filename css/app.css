@@ -217,7 +217,7 @@ button.line { width: 100%; text-align: left; }
 .stat-row b { display: block; font-size: 16px; line-height: 20px; font-weight: 800; color: var(--text); white-space: nowrap; }
 
 /* ---------- Map ---------- */
-#map { position: absolute; inset: 0; background: #f6efdf; }
+#map { position: absolute; inset: 0; background: #e9edf2; }
 .gps-status {
   position: absolute; z-index: 15; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 80px);
   padding: 7px 14px; border-radius: 16px; font-size: 14px; font-weight: 600; background: var(--panel); box-shadow: var(--shadow-s); white-space: nowrap;
@@ -469,7 +469,7 @@ body:has(.toast) .gps-status { visibility: hidden; }
 .cb-frame { border: 2.5px solid var(--c); border-radius: 19px; overflow: hidden; background: var(--t); }
 .cb h2 { background: var(--c); color: #fff; padding: 9px 14px 10px; margin: 0; font-size: 17px; line-height: 21px; overflow-wrap: anywhere; }
 .cb-body { padding: 12px 14px 13px; }
-.cb-map { position: relative; height: min(138px, 17dvh); border-radius: 14px; overflow: hidden; background: #f6efdf; margin-bottom: 7px; }
+.cb-map { position: relative; height: min(138px, 17dvh); border-radius: 14px; overflow: hidden; background: #e9edf2; margin-bottom: 7px; }
 .cb-map > div { position: absolute; inset: 0; }
 .cb-map > img { position: absolute; left: calc(50% - 24px); bottom: calc(50% - 24px); width: 48px; height: 54px; }
 .cb dl { margin: 0; font-size: 15px; line-height: 20px; }
