@@ -60,7 +60,7 @@ export function ticket({ name, title, sub, xp, cat, badge = '', done = false, at
 export function stampStrip(label, items) {
   const done = items.filter((i) => i.done).length;
   return `<div class="stamps ${done === items.length ? 'full' : ''}"><div class="stamps-head"><b>${done === items.length ? 'All done!' : esc(label)}</b><span>${done} of ${items.length}</span></div>
-    <div class="stamps-row">${items.map((i) => `<div class="${i.done ? 'got' : ''}">${sticker(i.name)}${i.done ? icon('check') : ''}</div>`).join('')}</div></div>`;
+    <div class="stamps-row">${items.map((i) => `<div class="${i.done ? 'got' : ''} ${i.fresh ? 'fresh' : ''}">${sticker(i.name)}${i.done ? icon('check') : ''}</div>`).join('')}</div></div>`;
 }
 
 // ---------- Swipe row ----------
