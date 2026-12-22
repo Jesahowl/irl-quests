@@ -49,11 +49,18 @@ export function tradingCard({ name, title, hue = '', style = '', tag = '', foot 
 }
 
 // ---------- Ticket ----------
-export function ticket({ name, title, sub, xp, cat, badge = '', done = false, attrs = '' }) {
+export function ticket({ name, title, sub, xp, cat, done = false, attrs = '' }) {
   return `<button class="tick hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}><div class="tick-in">
-    <div class="tick-main"><div class="tick-pic">${sticker(name)}${badge ? sticker(badge, 'tick-badge') : ''}</div><div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
+    <div class="tick-main"><div class="tick-pic">${sticker(name)}</div><div class="tick-text"><div class="tick-title">${esc(title)}</div><div class="tick-sub">${esc(sub)}</div></div></div>
     <div class="tick-stub">${done ? '<span class="stamp">Done</span>' : `<b>${xp}</b><span>XP</span>`}</div>
   </div></button>`;
+}
+
+// ---------- Big quest card: a wide picture with the reward on it ----------
+export function questCard({ name, title, sub, xp, cat, done = false, attrs = '' }) {
+  return `<button class="bigq hue ${done ? 'done' : ''}" style="${catHue(cat)}" ${attrs}>
+    <div class="bigq-art"><span class="bigq-xp">${done ? 'Done' : `${xp} XP`}</span>${done ? '' : '<span class="bigq-odds">Better odds</span>'}${sticker(name)}</div>
+    <div class="bigq-foot"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div><i>${done ? icon('check') : 'Show'}</i></div></button>`;
 }
 
 // ---------- Stamp strip: one sticker for each quest, in colour once it's done ----------
